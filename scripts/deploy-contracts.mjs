@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { Keypair, Address, Contract, TransactionBuilder, nativeToScVal, rpc, xdr } from "@stellar/stellar-sdk";
+import { Keypair, Address, Contract, TransactionBuilder, nativeToScVal, scValToNative, rpc, xdr } from "@stellar/stellar-sdk";
 import { neon } from "@neondatabase/serverless";
 
 const STELLAR_BIN = path.join(process.env.USERPROFILE || "", ".local", "bin", "stellar.exe");
@@ -229,7 +229,7 @@ console.log("4B MPP Channel opened (1.00 Circle USDC) TX:", openCh.hash);
 
 // Extract returned channel_id BytesN<32> from transaction returnValue
 const retVal = openCh.res.returnValue;
-const channelIdBuf = Buffer.from(retVal.bytes());
+const channelIdBuf = Buffer.from(scValToNative(retVal));
 const channelIdHex = channelIdBuf.toString("hex");
 console.log("On-chain channel_id:", channelIdHex);
 

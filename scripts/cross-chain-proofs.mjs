@@ -7,6 +7,7 @@ import {
   Keypair,
   TransactionBuilder,
   nativeToScVal,
+  scValToNative,
   rpc,
   xdr,
 } from "@stellar/stellar-sdk";
@@ -91,7 +92,7 @@ if (mode === "all" || mode === "cctp") {
       nativeToScVal(estFeeStroops, { type: "i128" }),
       nativeToScVal(deadline, { type: "u64" }),
     ]);
-    routeIdBuf = Buffer.from(authRes.res.returnValue.bytes());
+    routeIdBuf = Buffer.from(scValToNative(authRes.res.returnValue));
     console.log("darcy-policy authorized CCTP rebalance TX:", authRes.hash, "routeId:", routeIdBuf.toString("hex"));
   }
 
