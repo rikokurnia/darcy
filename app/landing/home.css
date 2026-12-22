@@ -111,3 +111,52 @@ html:has(.darcy){scroll-behavior:smooth}
  .chosen{opacity:0}
  .chosen[data-default=true]{opacity:1}
 }
+
+@media(min-width:1700px){
+ .darcy .stream{max-width:1700px}
+ .ripple{margin-top:-68px;margin-bottom:-24px}
+ .bottom{padding-top:68px}
+}
+@media (min-width:761px) and (max-width:1000px){
+ .pitch p,.partner-copy p{font-size:1.95vw}
+ .actions{font-size:1.75vw}
+ .darcy .pill{padding-inline:1.05em}
+ .topbar [role=navigation]{gap:2.4vw}
+ .milestone>div{font-size:2.15vw}
+ .intro{padding:2% 0 4%}
+}
+@media(max-width:760px){
+ .frame{width:89%}
+ .topbar{grid-template-columns:1fr auto;row-gap:12px;padding-top:16px}
+ .topbar [role=navigation]{grid-area:2/1/3/3;justify-content:space-between;gap:0}
+ .topbar [role=navigation] a{padding-block:10px}
+ .darcy .pill{font-size:clamp(14px,3.8vw,18px);padding:.85em 1.12em}
+ .intro,.partners{display:block}
+ .intro{padding:5vw 0 0}
+ .pitch,.partner-copy{width:100%}
+ .pitch h1{font-size:9.72vw}
+ .pitch p,.partner-copy p{font-size:clamp(16px,4.25vw,24px);max-width:32em;margin-top:1em}
+ .actions{gap:2vw;margin-top:1.3em}
+ .darcy .machine{width:101%;margin:8vw auto 0}
+ .ripple{margin:0 0 0 -28%;width:156%!important}
+ .how h2{font-size:9vw}
+ .journey{grid-template-columns:1fr;gap:6vw;margin:7vw 0 14vw}
+ .journey .tokens{width:130%;left:-18%;top:45%;transform:rotate(90deg)}
+ .milestone{display:flex;align-items:center;justify-content:space-between}
+ .milestone .diagram{width:44%;margin:0}
+ .milestone>div{width:55%;font-size:clamp(16px,4.2vw,24px);padding-left:1.8em;margin:0}
+ .milestone p{font-size:.9em}
+ .milestone span{right:calc(100% + .34em)}
+ .partner-copy h2{font-size:8.4vw}
+ .partners .diagram{margin:4vw 0 4vw -3%;width:104%}
+ .bottom{display:grid;grid-template-columns:1fr auto;row-gap:26px;padding-top:8vw;font-size:15px}
+ .bottom .pill{grid-area:1/2;margin:0}
+ .bottom .darcy-logo{font-size:29px}
+ .bottom div+div{padding:0;border:none}
+ .terrain{width:155%;margin:5vw 0 0 -28%}
+}
+@media(max-width:375px){
+ .darcy .pill{font-size:13px;padding-inline:.92em}
+ .milestone>div{font-size:15px}
+ .bottom{font-size:13px}
+}
