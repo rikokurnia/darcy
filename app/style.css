@@ -90,10 +90,10 @@ h2,
   margin: 0;
 }
 h1 {
-  font-size: 2.05rem;
+  font-size: 1.75rem;
 }
 h2 {
-  font-size: 1.7rem;
+  font-size: 1.375rem;
 }
 header {
   position: relative;
@@ -113,7 +113,7 @@ canvas {
   pointer-events: none;
 }
 .word {
-  font-size: 2.5rem;
+  font-size: 1.875rem;
   justify-self: start;
 }
 .wallet {
