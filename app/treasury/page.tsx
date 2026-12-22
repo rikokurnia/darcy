@@ -1,0 +1,128 @@
+"use client";
+import { useState } from "react";
+import { CalendarDays, ArrowRight, Check, CircleAlert } from "lucide-react";
+import { Panel, Metrics, Select, Brand, providers, chains } from "../ui";
+const transfers = [
+  { days: 1, amount: "500", status: "Refilled", result: "Within limits" },
+  { days: 5, amount: "120", status: "Confirmed", result: "Within limits" },
+  {
+    days: 14,
+    amount: "6,500",
+    status: "Blocked",
+    result: "Above transfer and daily caps",
+  },
+  { days: 46, amount: "320", status: "Confirmed", result: "Within limits" },
+];
+const periods = ["Last 7 days", "Last 30 days", "Last 90 days"];
+export default function Treasury() {
+  const [tab, set] = useState("Overview"),
+    [period, change] = useState(periods[1]);
+  const index = periods.indexOf(period),
+    books = tab === "Public Books";
+  return (
+    <main aria-label="Treasury">
+      <div className="hero treasury">
+        <Metrics
+          items={[
+            ["Operator cash", "2,400 USDC"],
+            ["Yield earned", ["+1.72", "+7.36", "+21.84"][index] + " USDC"],
+            ["Route fees covered", ["1.50", "1.50", "2.30"][index] + " USDC"],
+          ]}
+        />
+        <div className="range">
+          <Select
+            value={period}
+            change={change}
+            label="Date range"
+            options={periods}
+            icon={<CalendarDays />}
+          />
+          <small>Sample data</small>
+        </div>
+      </div>
+      <Panel tabs={["Overview", "Public Books"]} value={tab} change={set}>
+        {!books && (
+          <div className="balances">
+            {providers.map((name, i) => (
+              <div key={name}>
+                <Brand name={name} /> · <Brand name={chains[i]} />
+                <h2>{[248, 132.5, 84][i].toFixed(2)} USDC</h2>
+                <progress
+                  aria-label={name + " balance"}
+                  value={[248, 132.5, 84][i]}
+                  max={350}
+                />
+                Refill below {[100, 80, 50][i]} USDC
+              </div>
+            ))}
+          </div>
+        )}
+        <div className={books ? "" : "split policy"}>
+          {!books && (
+            <aside>
+              <h2>Spending policy</h2>
+              {[
+                ["Daily cap", "5,000 USDC"],
+                ["Per transfer", "1,000 USDC"],
+                ["Max bridge fee", "0.50%"],
+                ["Min reserve", "2,000 USDC"],
+              ].map(([key, value]) => (
+                <div className="row" key={key}>
+                  {key}
+                  <span>{value}</span>
+                </div>
+              ))}
+            </aside>
+          )}
+          <article className={books ? "glass books" : "glass"}>
+            {books && <h2>Transfer ledger</h2>}
+            <div className="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    {[
+                      ...(books ? ["Date"] : []),
+                      "Route",
+                      "Rail",
+                      "Amount",
+                      "Status",
+                      ...(books ? ["Policy check"] : []),
+                    ].map((s) => (
+                      <th key={s}>{s}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {transfers
+                    .filter((t) => t.days <= parseInt(period.split(" ")[1]))
+                    .map(({ days, amount, status, result }, i) => (
+                      <tr key={days}>
+                        {books && (
+                          <td>
+                            {days} day{days > 1 ? "s" : ""} ago
+                          </td>
+                        )}
+                        <td>
+                          <Brand name="Stellar" /> <ArrowRight />{" "}
+                          <Brand name={chains[i % 2]} />
+                        </td>
+                        <td>CCTP</td>
+                        <td>{amount} USDC</td>
+                        <td>
+                          <span className={"badge " + status}>
+                            {status === "Blocked" ? <CircleAlert /> : <Check />}
+                            {status}
+                          </span>
+                        </td>
+                        {books && <td>{result}</td>}
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </Panel>
+    </main>
+  );
+}
