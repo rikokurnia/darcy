@@ -503,7 +503,7 @@ pre button,
   font-size: 1.05em;
 }
 .metrics > div {
-  padding: 0 2vw;
+  padding: 0 clamp(0.875rem, 1.55vw, 1.75rem);
   border-left: 1px solid #12364366;
 }
 .metrics > div:first-child {
@@ -512,7 +512,8 @@ pre button,
 }
 .metrics strong {
   display: block;
-  font-size: clamp(22px, 2.32vw, 42px);
+  font-size: clamp(22px, 2.15vw, 30px);
+  font-variant-numeric: tabular-nums;
   margin-top: 0.22em;
 }
 .vault .metrics {
@@ -522,7 +523,7 @@ pre button,
   width: 25%;
 }
 .vault strong {
-  font-size: clamp(22px, 2.7vw, 48px);
+  font-size: clamp(22px, 2.15vw, 30px);
   max-width: 5em;
 }
 .sessions {
