@@ -430,6 +430,7 @@ table {
   white-space: nowrap;
   text-align: left;
   border-spacing: 0;
+  font-variant-numeric: tabular-nums;
 }
 th,
 td {
