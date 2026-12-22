@@ -48,7 +48,11 @@ export async function GET(req: NextRequest) {
     const operatorYieldEarnedUsdc = opPool?.totalYieldAccrued ?? 0;
     const operatorYieldAvailableUsdc = opPool?.totalYieldAvailable ?? 0;
     const routeFeesCoveredUsdc = routes
-      .filter((r) => r.policyStatus === "Approved")
+      .filter(
+        (r) =>
+          r.policyStatus === "Approved" &&
+          r.settlementStatus === "confirmed",
+      )
       .reduce((sum, r) => sum + Number(r.estFeeUsdc || 0), 0);
 
     // 4 supported chains mapped to live provider pre-funded balances
@@ -58,7 +62,8 @@ export async function GET(req: NextRequest) {
         chain: "Base" as const,
         testnetName: CROSS_CHAIN_DESTINATIONS.Base.testnetName,
         balanceUsdc: chainBalances.Base,
-        refillThresholdUsdc: 10,
+        refillThresholdUsdc: 1,
+        estRefillFeeUsdc: 0.005,
         rail: "CCTP",
         address: contracts.evmRelayerAddress || null,
       },
@@ -67,17 +72,19 @@ export async function GET(req: NextRequest) {
         chain: "Solana" as const,
         testnetName: CROSS_CHAIN_DESTINATIONS.Solana.testnetName,
         balanceUsdc: chainBalances.Solana,
-        refillThresholdUsdc: 10,
+        refillThresholdUsdc: 1,
+        estRefillFeeUsdc: 0.004,
         rail: "CCTP",
-        address: process.env.NEXT_PUBLIC_SOLANA_RELAYER_ADDRESS || null,
+        address: contracts.solanaRelayerAddress || null,
       },
       {
         provider: "LibertAI",
         chain: "Arbitrum" as const,
         testnetName: CROSS_CHAIN_DESTINATIONS.Arbitrum.testnetName,
         balanceUsdc: chainBalances.Arbitrum,
-        refillThresholdUsdc: 10,
-        rail: "Axelar GMP",
+        refillThresholdUsdc: 1,
+        estRefillFeeUsdc: 0.004,
+        rail: "CCTP",
         address: contracts.evmRelayerAddress || null,
       },
       {
@@ -85,8 +92,9 @@ export async function GET(req: NextRequest) {
         chain: "Polygon" as const,
         testnetName: CROSS_CHAIN_DESTINATIONS.Polygon.testnetName,
         balanceUsdc: chainBalances.Polygon,
-        refillThresholdUsdc: 10,
-        rail: "Axelar GMP",
+        refillThresholdUsdc: 1,
+        estRefillFeeUsdc: 0.003,
+        rail: "CCTP",
         address: contracts.evmRelayerAddress || null,
       },
     ];
