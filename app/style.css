@@ -797,7 +797,7 @@ dialog [role="status"] {
   body {
     background:
       radial-gradient(
-        ellipse 51% 80px at 100% 91px,
+        ellipse 51% 63px at 100% 82px,
         #00383e 48%,
         transparent 100%
       ),
@@ -822,7 +822,7 @@ dialog [role="status"] {
   }
   canvas {
     width: 46%;
-    height: 78px;
+    height: 66px;
     top: 94%;
   }
   .hero {
