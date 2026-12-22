@@ -22,14 +22,14 @@
 body {
   margin: 0;
   background:
-    radial-gradient(ellipse 32% 105% at 0 0, #f2ffb6, transparent),
+    radial-gradient(ellipse 32% 105% at 0 0, #eff7cb, transparent),
     linear-gradient(
         119deg,
         #faf8ee 34%,
         #faf7ed 56%,
         #e8ebdb 61%,
-        #428482 72%,
-        #00383e 81%
+        #548984 74%,
+        #00383e 86%
       )
       top/100% calc(var(--bar) + var(--top) + 68px) no-repeat,
     var(--sea);
