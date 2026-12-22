@@ -539,7 +539,7 @@ pre button,
 }
 .sessions .row {
   border-bottom: 1px solid var(--line);
-  padding-bottom: 1em;
+  padding-bottom: 0.7em;
 }
 .row h2 {
   margin: 0;
@@ -556,7 +556,7 @@ pre button,
   font-size: 0.94em;
 }
 .sessions td {
-  padding: 1.15em 0.3em;
+  padding: 0.8em 0.3em;
 }
 .sessions th {
   padding: 0.75em 0.3em;
