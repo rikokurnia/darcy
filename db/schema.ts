@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   pgTable,
   text,
@@ -71,13 +72,13 @@ export const sessions = pgTable(
     depositStroops: bigint("deposit_stroops", { mode: "bigint" }).notNull(),
     cumulativeSpentStroops: bigint("cumulative_spent_stroops", { mode: "bigint" })
       .notNull()
-      .default(0n),
-    lastNonce: bigint("last_nonce", { mode: "bigint" }).notNull().default(0n),
+      .default(sql`0`),
+    lastNonce: bigint("last_nonce", { mode: "bigint" }).notNull().default(sql`0`),
     spendYieldOnly: boolean("spend_yield_only").notNull().default(false),
     status: text("status").notNull().default("open"), // open | settling | settled | interrupted | expired
     openTxHash: text("open_tx_hash"),
     settleTxHash: text("settle_tx_hash"),
-    refundStroops: bigint("refund_stroops", { mode: "bigint" }).notNull().default(0n),
+    refundStroops: bigint("refund_stroops", { mode: "bigint" }).notNull().default(sql`0`),
     refundStatus: text("refund_status").notNull().default("none"), // none | redeposited | claimable | withdrawn
     redepositTxHash: text("redeposit_tx_hash"),
     failoverReason: text("failover_reason"),
