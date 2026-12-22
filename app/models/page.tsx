@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
   ArrowDownUp,
@@ -25,6 +25,11 @@ export default function Catalog() {
     [id, select] = useState(""),
     [route, choose] = useState(-1),
     [cap, limit] = useState("1.00");
+  useEffect(() => {
+    if (location.hash === "#api-setup") {
+      setTab("API Setup");
+    }
+  }, []);
   const matches = (i: number) =>
     (provider === "All providers" || provider === providers[i]) &&
     (chain === "All chains" || chain === chains[i]);
@@ -246,7 +251,7 @@ export default function Catalog() {
                   </footer>
                 </>
               ) : (
-                <div className="setup">
+                <div className="setup" id="api-setup">
                   <p>
                     Endpoint · {endpoint}
                     <CopyButton text={endpoint} />

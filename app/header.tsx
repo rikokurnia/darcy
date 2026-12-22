@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -82,10 +82,11 @@ export default function Header() {
       setBusy(false);
     }
   }
+  if (path === "/") return null;
   return (
     <header>
       <Current />
-      <Link className="word" href="/models">
+      <Link className="word" href="/">
         Darcy
       </Link>
       <nav>
