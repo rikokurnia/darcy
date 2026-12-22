@@ -1,163 +1,632 @@
-html:has(.darcy){scroll-behavior:smooth}
-.darcy{
- --night:#002e30;
- --mint:#087858;
- color:#00262c;
- font: 16px/1.32 "Inter Variable",sans-serif;
- letter-spacing:-.035em;
- background:
- radial-gradient(ellipse 56% 30% at 94% 0%,#f4ffda,transparent),
- radial-gradient(ellipse 42% 32% at 95% 35%,#d5fff1,transparent),
- radial-gradient(ellipse 60% 24% at 78% 54%,#d2fff4,transparent),
- radial-gradient(ellipse 52% 22% at 4% 64%,#f2ffd5,transparent),
- radial-gradient(ellipse 38% 19% at 98% 79%,#94efe7,transparent),
- radial-gradient(ellipse 68% 24% at 76% 79%,#d4ffdf,transparent),
- linear-gradient(#fffaf5,#fdfced 65%,#eefacb);
- overflow:clip;
+html:has(.darcy) {
+  scroll-behavior: smooth;
 }
-.darcy h1,.darcy h2,.darcy h3{font-family:inherit;font-weight:790;line-height:1.015;letter-spacing:-.059em;margin:0}
-.darcy p{margin:0}
-.frame{width:min(92%,1400px);margin-inline:auto}
-.topbar,.bottom,.intro,.partners{display:flex;align-items:center;justify-content:space-between}
-.topbar{display:grid;grid-template-columns:1fr auto 1fr;padding-block:clamp(17px,1.42vw,25px);font-size:clamp(16px,1.38vw,21px);font-weight:650}
-.darcy-logo{display:inline-flex;align-items:center;gap:.28em;font-size:clamp(32px,2.85vw,45px);letter-spacing:-.05em;font-weight:830;width:max-content}
-.darcy-logo svg{width:1.42em;height:1.08em}
-.topbar [role=navigation]{display:flex;gap:3.4vw}
-.topbar [role=navigation] a:hover,.bottom div a:hover{color:#549d13}
-.darcy .pill{display:inline-flex;align-items:center;justify-content:center;border-radius:99px;padding:.67em 1.31em;background:var(--night);color:#fffdf5;font-weight:650;line-height:1.1;gap:.16em;transition:transform .25s,background .25s}
-.topbar .pill{justify-self:end}
-.darcy .pill:hover{transform:translateY(-2px);background:#08604e}
-.darcy .pill svg,.partner-copy svg{width:.97em;height:.97em;stroke-width:2.5}
-.darcy .outline{background:transparent;box-shadow:inset 0 0 0 1px #255158;color:inherit}
-.darcy .outline:hover{background:#e6ffb8}
-.intro{position:relative;padding-block:1% 2%;min-height:min(49vw,745px)}
-.pitch{position:relative;z-index:1;width:48%}
-.pitch h1{font-size:min(4.92vw,75px);line-height:1.04}
-.pitch h1 span{color:var(--mint);font-size:1.065em}
-.pitch p,.partner-copy p{font-size:clamp(17px,1.79vw,26px);margin-top:1.22em;max-width:20.7em;letter-spacing:-.033em;line-height:1.3}
-.actions{display:flex;gap:1vw;font-size:clamp(16px,1.55vw,23px);margin-top:1.85em}
-.darcy .diagram{display:block;fill:#03292c;font:700 1em Consolas,monospace;text-anchor:middle;letter-spacing:-.035em;overflow:visible;height:auto}
-.darcy .machine{width:54%;margin-right:3%;margin-left:-5%}
-.darcy .stream{width:100%;pointer-events:none;text-anchor:start}
-.ripple{margin:-4% auto -1.5%}
-.how,.partners{scroll-margin-top:5vh}
-.how{text-align:center;padding-top:1%}
-.how h2{font-size:min(5vw,76px)}
-.journey{position:relative;display:grid;grid-template-columns:repeat(3,1fr);margin:2.3% 0 6%}
-.journey .tokens{position:absolute;top:11%;width:112%;left:-6%}
-.milestone{position:relative}
-.milestone .diagram{margin:auto;width:78%}
-.milestone>div{display:inline-block;text-align:left;padding-left:2.4em;font-size:clamp(17px,2.1vw,32px);margin-top:.65em}
-.milestone h3{font-size:1em;position:relative;letter-spacing:-.044em}
-.milestone span{position:absolute;right:calc(100% + .65em);font-family:monospace;color:#5ab500}
-.milestone p{font-size:.78em;margin-top:.48em;max-width:12.5em}
-.partners{padding-bottom:1.5%}
-.partners .diagram{width:62%;margin-left:-4%}
-.partner-copy{position:relative;z-index:1;flex:none;width:41%}
-.partner-copy h2{font-size:min(4vw,61px)}
-.partner-copy p{max-width:17em;margin: .85em 0 1.1em}
-.partner-copy a{display:inline-flex;align-items:center;font-size:clamp(17px,1.9vw,27px);font-weight:750;border-bottom:3px solid #97e800}
-.partner-copy a:hover{color:var(--mint)}
-.closing{background:#003939;color:#fffbee}
-.bottom{width:min(89%,1340px);padding-top:4%;align-items:flex-start;font-size:clamp(16px,1.5vw,22px)}
-.bottom div{display:grid;gap:.38em}
-.bottom div+div{border-left:1px solid #ffffff70;padding-left:6%}
-.bottom strong{font-size:1.17em}
-.bottom .darcy-logo{font-size:2.4em;line-height:1}
-.bottom .pill{color:#00262c;background:#e2ff5e;margin-top:.4em}
-.terrain{position:relative;aspect-ratio:4;margin-top:1%}
-.terrain canvas,.terrain svg{position:absolute;inset:0;width:100%;height:100%;opacity:1}
+.darcy {
+  --night: #002e30;
+  --mint: #087858;
+  color: #00262c;
+  font:
+    16px/1.32 "Inter Variable",
+    sans-serif;
+  letter-spacing: -0.035em;
+  background:
+    radial-gradient(ellipse 56% 30% at 94% 0%, #f4ffda, transparent),
+    radial-gradient(ellipse 42% 32% at 95% 35%, #d5fff1, transparent),
+    radial-gradient(ellipse 60% 24% at 78% 54%, #d2fff4, transparent),
+    radial-gradient(ellipse 52% 22% at 4% 64%, #f2ffd5, transparent),
+    radial-gradient(ellipse 38% 19% at 98% 79%, #94efe7, transparent),
+    radial-gradient(ellipse 68% 24% at 76% 79%, #d4ffdf, transparent),
+    linear-gradient(#fffaf5, #fdfced 65%, #eefacb);
+  overflow: clip;
+}
+.darcy h1,
+.darcy h2,
+.darcy h3 {
+  font-family: inherit;
+  font-weight: 790;
+  line-height: 1.015;
+  letter-spacing: -0.059em;
+  margin: 0;
+}
+.darcy p {
+  margin: 0;
+}
+.frame {
+  width: min(92%, 1400px);
+  margin-inline: auto;
+}
+.topbar,
+.bottom,
+.intro,
+.partners {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.topbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  padding-block: clamp(17px, 1.42vw, 25px);
+  font-size: clamp(16px, 1.38vw, 21px);
+  font-weight: 650;
+}
+.darcy-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28em;
+  font-size: clamp(32px, 2.85vw, 45px);
+  letter-spacing: -0.05em;
+  font-weight: 830;
+  width: max-content;
+}
+.darcy-logo svg {
+  width: 1.42em;
+  height: 1.08em;
+}
+.topbar [role="navigation"] {
+  display: flex;
+  gap: 3.4vw;
+}
+.topbar [role="navigation"] a:hover,
+.bottom div a:hover {
+  color: #549d13;
+}
+.darcy .pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 99px;
+  padding: 0.67em 1.31em;
+  background: var(--night);
+  color: #fffdf5;
+  font-weight: 650;
+  line-height: 1.1;
+  gap: 0.16em;
+  transition:
+    transform 0.25s,
+    background 0.25s;
+}
+.topbar .pill {
+  justify-self: end;
+}
+.darcy .pill:hover {
+  transform: translateY(-2px);
+  background: #08604e;
+}
+.darcy .pill svg,
+.partner-copy svg {
+  width: 0.97em;
+  height: 0.97em;
+  stroke-width: 2.5;
+}
+.darcy .outline {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px #255158;
+  color: inherit;
+}
+.darcy .outline:hover {
+  background: #e6ffb8;
+}
+.intro {
+  position: relative;
+  padding-block: 1% 2%;
+  min-height: min(49vw, 745px);
+}
+.pitch {
+  position: relative;
+  z-index: 1;
+  width: 48%;
+}
+.pitch h1 {
+  font-size: min(4.92vw, 75px);
+  line-height: 1.04;
+}
+.pitch h1 span {
+  color: var(--mint);
+  font-size: 1.065em;
+}
+.pitch p,
+.partner-copy p {
+  font-size: clamp(17px, 1.79vw, 26px);
+  margin-top: 1.22em;
+  max-width: 20.7em;
+  letter-spacing: -0.033em;
+  line-height: 1.3;
+}
+.actions {
+  display: flex;
+  gap: 1vw;
+  font-size: clamp(16px, 1.55vw, 23px);
+  margin-top: 1.85em;
+}
+.darcy .diagram {
+  display: block;
+  fill: #03292c;
+  font:
+    700 1em Consolas,
+    monospace;
+  text-anchor: middle;
+  letter-spacing: -0.035em;
+  overflow: visible;
+  height: auto;
+}
+.darcy .machine {
+  width: 54%;
+  margin-right: 3%;
+  margin-left: -5%;
+}
+.darcy .stream {
+  width: 100%;
+  pointer-events: none;
+  text-anchor: start;
+}
+.ripple {
+  margin: -4% auto -1.5%;
+}
+.how,
+.partners {
+  scroll-margin-top: 5vh;
+}
+.how {
+  text-align: center;
+  padding-top: 1%;
+}
+.how h2 {
+  font-size: min(5vw, 76px);
+}
+.journey {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 2.3% 0 6%;
+}
+.journey .tokens {
+  position: absolute;
+  top: 11%;
+  width: 112%;
+  left: -6%;
+}
+.milestone {
+  position: relative;
+}
+.milestone .diagram {
+  margin: auto;
+  width: 78%;
+}
+.milestone > div {
+  display: inline-block;
+  text-align: left;
+  padding-left: 2.4em;
+  font-size: clamp(17px, 2.1vw, 32px);
+  margin-top: 0.65em;
+}
+.milestone h3 {
+  font-size: 1em;
+  position: relative;
+  letter-spacing: -0.044em;
+}
+.milestone span {
+  position: absolute;
+  right: calc(100% + 0.65em);
+  font-family: monospace;
+  color: #5ab500;
+}
+.milestone p {
+  font-size: 0.78em;
+  margin-top: 0.48em;
+  max-width: 12.5em;
+}
+.partners {
+  padding-bottom: 1.5%;
+}
+.partners .diagram {
+  width: 62%;
+  margin-left: -4%;
+}
+.partner-copy {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 41%;
+}
+.partner-copy h2 {
+  font-size: min(4vw, 61px);
+}
+.partner-copy p {
+  max-width: 17em;
+  margin: 0.85em 0 1.1em;
+}
+.partner-copy a {
+  display: inline-flex;
+  align-items: center;
+  font-size: clamp(17px, 1.9vw, 27px);
+  font-weight: 750;
+  border-bottom: 3px solid #97e800;
+}
+.partner-copy a:hover {
+  color: var(--mint);
+}
+.closing {
+  background: #003939;
+  color: #fffbee;
+}
+.bottom {
+  width: min(89%, 1340px);
+  padding-top: 4%;
+  align-items: flex-start;
+  font-size: clamp(16px, 1.5vw, 22px);
+}
+.bottom div {
+  display: grid;
+  gap: 0.38em;
+}
+.bottom div + div {
+  border-left: 1px solid #ffffff70;
+  padding-left: 6%;
+}
+.bottom strong {
+  font-size: 1.17em;
+}
+.bottom .darcy-logo {
+  font-size: 2.4em;
+  line-height: 1;
+}
+.bottom .pill {
+  color: #00262c;
+  background: #e2ff5e;
+  margin-top: 0.4em;
+}
+.terrain {
+  position: relative;
+  aspect-ratio: 4;
+  margin-top: 1%;
+}
+.terrain canvas,
+.terrain svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 1;
+}
 
-.darcy .asleep * {animation-play-state:paused}
+.darcy .asleep * {
+  animation-play-state: paused;
+}
 @keyframes unfold {
-  from { transform:scale(.42,.025); opacity:0 }
-  16% {opacity:1}
-  42% {transform:scale(.95,.12)}
-  100% {transform:scale(1)}
+  from {
+    transform: scale(0.42, 0.025);
+    opacity: 0;
+  }
+  16% {
+    opacity: 1;
+  }
+  42% {
+    transform: scale(0.95, 0.12);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 @keyframes expand {
-  from {transform:scaleY(.03);opacity:0}
-  25% {opacity:1}
-  to {transform:scaleY(1)}
+  from {
+    transform: scaleY(0.03);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  to {
+    transform: scaleY(1);
+  }
 }
-.chip-open{animation:unfold 1.05s cubic-bezier(.22,.85,.23,1) backwards}
-.receipt-open,.vault-open,.net-open{transform-origin:506px 350px;animation:expand .96s .43s cubic-bezier(.2,.85,.23,1) backwards}
-.vault-open{animation-delay:.58s}
-@keyframes route{0%,23%{opacity:1}25%,99%{opacity:0}100%{opacity:1}}
-@keyframes offer{0%,30%{opacity:1}33%,99%{opacity:0}100%{opacity:1}}
-.chosen{animation:route 12s linear infinite}
-.chosen.offer{animation:offer 9s linear infinite}
-@keyframes bits{to{stroke-dashoffset:-84}}
-.bits{animation:bits 3s linear infinite}
-@keyframes packets{to{stroke-dashoffset:-122}}
-.pulses{animation:packets 3s linear infinite;filter:drop-shadow(0 0 4px #baff00)}
-.terrain .pulses{animation-duration:4s}
-@keyframes yield{to{transform:translateX(120px)}}
-.yield-flow{animation:yield 1.8s linear infinite}
-@keyframes print-out{from{transform:translateY(-13px);opacity:0}50%{opacity:1}to{transform:translateY(8px);opacity:0}}
-.output{animation:print-out 1.8s linear infinite}
-@keyframes illuminate{50%{fill-opacity:.64}}
-.total{animation:illuminate 1.8s .6s infinite}
-@keyframes float-step{50%{transform:translateY(-5px)}}
-.hovering{animation:float-step 4s ease-in-out infinite}
-@keyframes blink-step{50%{opacity:.18}}
-.prompt{animation:blink-step 1.5s steps(2) infinite}
-@supports (animation-timeline:view()){
- .milestone,.partner-copy{animation:arrive linear both;animation-timeline:view();animation-range:entry 0% entry 45%}
- @keyframes arrive{from{opacity:.92;translate:0 15px}to{opacity:1;translate:0 0}}
+.chip-open {
+  animation: unfold 1.05s cubic-bezier(0.22, 0.85, 0.23, 1) backwards;
 }
-@media(prefers-reduced-motion:reduce){
- html:has(.darcy){scroll-behavior:auto}
- .darcy *{animation:none!important;transition:none!important}
- .chosen{opacity:0}
- .chosen[data-default=true]{opacity:1}
+.receipt-open,
+.vault-open,
+.net-open {
+  transform-origin: 506px 350px;
+  animation: expand 0.96s 0.43s cubic-bezier(0.2, 0.85, 0.23, 1) backwards;
+}
+.vault-open {
+  animation-delay: 0.58s;
+}
+@keyframes route {
+  0%,
+  23% {
+    opacity: 1;
+  }
+  25%,
+  99% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes offer {
+  0%,
+  30% {
+    opacity: 1;
+  }
+  33%,
+  99% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+.chosen {
+  animation: route 12s linear infinite;
+}
+.chosen.offer {
+  animation: offer 9s linear infinite;
+}
+@keyframes bits {
+  to {
+    stroke-dashoffset: -84;
+  }
+}
+.bits {
+  animation: bits 3s linear infinite;
+}
+@keyframes packets {
+  to {
+    stroke-dashoffset: -122;
+  }
+}
+.pulses {
+  animation: packets 3s linear infinite;
+  filter: drop-shadow(0 0 4px #baff00);
+}
+.terrain .pulses {
+  animation-duration: 4s;
+}
+@keyframes yield {
+  to {
+    transform: translateX(120px);
+  }
+}
+.yield-flow {
+  animation: yield 1.8s linear infinite;
+}
+@keyframes print-out {
+  from {
+    transform: translateY(-13px);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+.output {
+  animation: print-out 1.8s linear infinite;
+}
+@keyframes illuminate {
+  50% {
+    fill-opacity: 0.64;
+  }
+}
+.total {
+  animation: illuminate 1.8s 0.6s infinite;
+}
+@keyframes float-step {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+.hovering {
+  animation: float-step 4s ease-in-out infinite;
+}
+@keyframes blink-step {
+  50% {
+    opacity: 0.18;
+  }
+}
+.prompt {
+  animation: blink-step 1.5s steps(2) infinite;
+}
+@supports (animation-timeline: view()) {
+  .milestone,
+  .partner-copy {
+    animation: arrive linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 45%;
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0.92;
+      translate: 0 15px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.darcy) {
+    scroll-behavior: auto;
+  }
+  .darcy * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .chosen {
+    opacity: 0;
+  }
+  .chosen[data-default="true"] {
+    opacity: 1;
+  }
 }
 
-@media(min-width:1700px){
- .darcy .stream{max-width:1700px}
- .ripple{margin-top:-68px;margin-bottom:-24px}
- .bottom{padding-top:68px}
+@media (min-width: 1700px) {
+  .darcy .stream {
+    max-width: 1700px;
+  }
+  .ripple {
+    margin-top: -68px;
+    margin-bottom: -24px;
+  }
+  .bottom {
+    padding-top: 68px;
+  }
 }
-@media (min-width:761px) and (max-width:1000px){
- .pitch p,.partner-copy p{font-size:1.95vw}
- .actions{font-size:1.75vw}
- .darcy .pill{padding-inline:1.05em}
- .topbar [role=navigation]{gap:2.4vw}
- .milestone>div{font-size:2.15vw}
- .intro{padding:2% 0 4%}
+@media (min-width: 761px) and (max-width: 1000px) {
+  .pitch p,
+  .partner-copy p {
+    font-size: 1.95vw;
+  }
+  .actions {
+    font-size: 1.75vw;
+  }
+  .darcy .pill {
+    padding-inline: 1.05em;
+  }
+  .topbar [role="navigation"] {
+    gap: 2.4vw;
+  }
+  .milestone > div {
+    font-size: 2.15vw;
+  }
+  .intro {
+    padding: 2% 0 4%;
+  }
 }
-@media(max-width:760px){
- .frame{width:89%}
- .topbar{grid-template-columns:1fr auto;row-gap:12px;padding-top:16px}
- .topbar [role=navigation]{grid-area:2/1/3/3;justify-content:space-between;gap:0}
- .topbar [role=navigation] a{padding-block:10px}
- .darcy .pill{font-size:clamp(14px,3.8vw,18px);padding:.85em 1.12em}
- .intro,.partners{display:block}
- .intro{padding:5vw 0 0}
- .pitch,.partner-copy{width:100%}
- .pitch h1{font-size:9.72vw}
- .pitch p,.partner-copy p{font-size:clamp(16px,4.25vw,24px);max-width:32em;margin-top:1em}
- .actions{gap:2vw;margin-top:1.3em}
- .darcy .machine{width:101%;margin:8vw auto 0}
- .darcy .ripple{margin:0 0 0 -28%;width:156%}
- .how h2{font-size:9vw}
- .journey{grid-template-columns:1fr;gap:6vw;margin:7vw 0 14vw}
- .journey .tokens{width:108%;left:-32%;top:43%;transform:rotate(90deg);overflow:hidden}
- .milestone{display:flex;align-items:center;justify-content:space-between}
- .milestone .diagram{width:44%;margin:0}
- .milestone>div{width:55%;font-size:clamp(16px,4.2vw,24px);padding-left:1.8em;margin:0}
- .milestone p{font-size:.9em}
- .milestone span{right:calc(100% + .34em)}
- .partner-copy h2{font-size:8.4vw}
- .partners .diagram{margin:4vw 0 4vw -3%;width:104%}
- .bottom{display:grid;grid-template-columns:1fr auto;row-gap:26px;padding-top:8vw;font-size:15px}
- .bottom .pill{grid-area:1/2;margin:0}
- .bottom .darcy-logo{font-size:29px}
- .bottom div+div{padding:0;border:none}
- .terrain{width:155%;margin:5vw 0 0 -28%}
+@media (max-width: 760px) {
+  .frame {
+    width: 89%;
+  }
+  .topbar {
+    grid-template-columns: 1fr auto;
+    row-gap: 12px;
+    padding-top: 16px;
+  }
+  .topbar [role="navigation"] {
+    grid-area: 2/1/3/3;
+    justify-content: space-between;
+    gap: 0;
+  }
+  .topbar [role="navigation"] a {
+    padding-block: 10px;
+  }
+  .darcy .pill {
+    font-size: clamp(14px, 3.8vw, 18px);
+    padding: 0.85em 1.12em;
+  }
+  .intro,
+  .partners {
+    display: block;
+  }
+  .intro {
+    padding: 5vw 0 0;
+  }
+  .pitch,
+  .partner-copy {
+    width: 100%;
+  }
+  .pitch h1 {
+    font-size: 9.72vw;
+  }
+  .pitch p,
+  .partner-copy p {
+    font-size: clamp(16px, 4.25vw, 24px);
+    max-width: 32em;
+    margin-top: 1em;
+  }
+  .actions {
+    gap: 2vw;
+    margin-top: 1.3em;
+  }
+  .darcy .machine {
+    width: 101%;
+    margin: 8vw auto 0;
+  }
+  .darcy .ripple {
+    margin: 0 0 0 -28%;
+    width: 156%;
+  }
+  .how h2 {
+    font-size: 9vw;
+  }
+  .journey {
+    grid-template-columns: 1fr;
+    gap: 6vw;
+    margin: 7vw 0 14vw;
+  }
+  .journey .tokens {
+    width: 108%;
+    left: -32%;
+    top: 43%;
+    transform: rotate(90deg);
+    overflow: hidden;
+  }
+  .milestone {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .milestone .diagram {
+    width: 44%;
+    margin: 0;
+  }
+  .milestone > div {
+    width: 55%;
+    font-size: clamp(16px, 4.2vw, 24px);
+    padding-left: 1.8em;
+    margin: 0;
+  }
+  .milestone p {
+    font-size: 0.9em;
+  }
+  .milestone span {
+    right: calc(100% + 0.34em);
+  }
+  .partner-copy h2 {
+    font-size: 8.4vw;
+  }
+  .partners .diagram {
+    margin: 4vw 0 4vw -3%;
+    width: 104%;
+  }
+  .bottom {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    row-gap: 26px;
+    padding-top: 8vw;
+    font-size: 15px;
+  }
+  .bottom .pill {
+    grid-area: 1/2;
+    margin: 0;
+  }
+  .bottom .darcy-logo {
+    font-size: 29px;
+  }
+  .bottom div + div {
+    padding: 0;
+    border: none;
+  }
+  .terrain {
+    width: 155%;
+    margin: 5vw 0 0 -28%;
+  }
 }
-@media(max-width:375px){
- .darcy .pill{font-size:13px;padding-inline:.92em}
- .milestone>div{font-size:15px}
- .bottom{font-size:13px}
+@media (max-width: 375px) {
+  .darcy .pill {
+    font-size: 13px;
+    padding-inline: 0.92em;
+  }
+  .milestone > div {
+    font-size: 15px;
+  }
+  .bottom {
+    font-size: 13px;
+  }
 }
