@@ -595,14 +595,55 @@ pre button,
 .row h2 {
   margin: 0;
 }
-.chart {
+.yield-chart,
+.yield-chart-empty {
+  width: 100%;
+  margin: 0.8rem 0;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--line);
+  color: #d6ede5;
+  font-size: 0.8rem;
+}
+.yield-chart svg {
   width: 100%;
   height: auto;
-  border-bottom: 1px solid var(--line);
   display: block;
-  margin: 1em 0;
-  padding-bottom: 6px;
 }
+.yield-chart-baseline {
+  stroke: var(--line);
+  fill: none;
+}
+.yield-chart-line {
+  stroke: var(--lime);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  fill: none;
+}
+.yield-chart-dates,
+.yield-chart-values dl div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 0.55rem;
+}
+.yield-chart-values {
+  margin-top: 0.4rem;
+}
+.yield-chart-values dl {
+  max-height: 10rem;
+  overflow: auto;
+  margin: 0;
+}
+.yield-chart-values dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 620px) {
+  .sessions aside :is(.yield-chart, .yield-chart-empty) {
+    grid-column: 1/-1;
+  }
+}
+
 .sessions table {
   font-size: 0.94em;
 }
@@ -837,8 +878,7 @@ dialog [role="status"] {
     grid-template-columns: auto 1fr;
   }
   .model svg,
-  .wave,
-  .chart {
+  .wave {
     display: none;
   }
   .model img {

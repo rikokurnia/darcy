@@ -1,9 +1,10 @@
 "use client";
-import { useCallback, useEffect, useState, Fragment } from "react";
+import { useCallback, useEffect, useRef, useState, Fragment } from "react";
 import { ChevronDown, ExternalLink, RefreshCw } from "lucide-react";
 import { Panel, Metrics, Select, Brand, ModelLogo } from "../ui";
 import { useWallet } from "../../lib/wallet/context";
 import { resolveModelBrand } from "../../lib/model-logos";
+import YieldChart from "./yield-chart";
 
 interface VaultSummary {
   connected: boolean;
@@ -62,7 +63,9 @@ interface VaultSummary {
 
 export default function Vault() {
   const { address: wallet, signTransaction, refreshBalance } = useWallet();
-  const [summary, setSummary] = useState<VaultSummary | null>(null);
+  const [vaultSummary, setSummary] = useState<VaultSummary | null>(null);
+  const summary = vaultSummary?.walletAddress === wallet ? vaultSummary : null;
+  const summaryRequest = useRef<AbortController>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("Sessions");
   const [filter, setFilter] = useState("All clients");
@@ -74,21 +77,26 @@ export default function Vault() {
   const [txExplorerUrl, setTxExplorerUrl] = useState("");
 
   const loadSummary = useCallback(async () => {
+    summaryRequest.current?.abort();
+    const request = new AbortController();
+    summaryRequest.current = request;
     setLoading(true);
     try {
       const q = wallet ? `?wallet=${encodeURIComponent(wallet)}` : "";
-      const res = await fetch(`/api/vault/summary${q}`, { cache: "no-store" });
+      const res = await fetch(`/api/vault/summary${q}`, { cache: "no-store", signal: request.signal });
       if (!res.ok) throw new Error("Failed to load vault state");
-      setSummary(await res.json());
+      const next: VaultSummary = await res.json();
+      if (!request.signal.aborted) setSummary(next);
     } catch {
-      // handled in UI
+      if (!request.signal.aborted) setSummary(null);
     } finally {
-      setLoading(false);
+      if (!request.signal.aborted) setLoading(false);
     }
   }, [wallet]);
 
   useEffect(() => {
-    loadSummary();
+    void loadSummary();
+    return () => summaryRequest.current?.abort();
   }, [loadSummary]);
 
   async function executeVaultAction(
@@ -191,31 +199,12 @@ export default function Vault() {
         <div className="split sessions">
           <aside>
             <h2>Yield usage</h2>
-            <h1>{yieldUsed.toFixed(6)} USDC</h1>
+            <h1>{summary ? yieldUsed.toFixed(7) + " USDC" : "—"}</h1>
             <span>Applied to inference (yield-first)</span>
-            <svg className="chart" viewBox="0 0 240 86" aria-hidden>
-              <defs>
-                <pattern
-                  id="dots"
-                  width="6"
-                  height="6"
-                  patternUnits="userSpaceOnUse"
-                >
-                  <circle cx="2" cy="2" r="1" fill="#dafa00" />
-                </pattern>
-              </defs>
-              <path
-                d="M0 80 C32 69 50 75 86 61 S120 61 150 47 S190 47 234 17 V86 H0"
-                fill="url(#dots)"
-              />
-              <path
-                d="M0 80 C32 69 50 75 86 61 S120 61 150 47 S190 47 234 17"
-                fill="none"
-                stroke="#e6ff00"
-                strokeWidth="3"
-              />
-              <circle cx="234" cy="17" r="5" fill="#edff00" />
-            </svg>
+            <YieldChart
+              receipts={receipts}
+              status={loading ? "loading" : summary ? "ready" : "unavailable"}
+            />
             <span>Yield strategy</span>
             <h2>
               <Brand name="Blend" />
