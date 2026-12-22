@@ -82,7 +82,10 @@ if (mode === "all" || mode === "cctp") {
   const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
 
   let routeIdBuf;
-  if (policyId) {
+  if (process.env.EXISTING_ROUTE_ID) {
+    routeIdBuf = Buffer.from(process.env.EXISTING_ROUTE_ID, "hex");
+    console.log("Reusing authorized darcy-policy routeId:", process.env.EXISTING_ROUTE_ID);
+  } else if (policyId) {
     const authRes = await invoke(agKp, policyId, "authorize_rebalance", [
       new Address(agKp.publicKey()).toScVal(),
       nativeToScVal(0, { type: "u32" }),
@@ -95,6 +98,16 @@ if (mode === "all" || mode === "cctp") {
     routeIdBuf = Buffer.from(scValToNative(authRes.res.returnValue));
     console.log("darcy-policy authorized CCTP rebalance TX:", authRes.hash, "routeId:", routeIdBuf.toString("hex"));
   }
+
+  // 1b. SEP-41 approve TokenMessengerMinterV2 to burn Circle Testnet USDC from Agent
+  const latestLedger = (await server.getLatestLedger()).sequence;
+  const approveRes = await invoke(agKp, CIRCLE_USDC_SAC, "approve", [
+    new Address(agKp.publicKey()).toScVal(),
+    new Address(CCTP_TOKEN_MESSENGER).toScVal(),
+    nativeToScVal(amountStroops, { type: "i128" }),
+    nativeToScVal(latestLedger + 1000, { type: "u32" }),
+  ]);
+  console.log("SEP-41 Circle USDC approve CCTP TX:", approveRes.hash);
 
   // 2. Execute real Circle CCTP V2 deposit_for_burn on Stellar Testnet
   const mintRecipient = evmAddressToBytes32(evmRelayer);
