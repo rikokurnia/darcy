@@ -1,0 +1,108 @@
+import crypto from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { Transaction } from "@stellar/stellar-sdk";
+import {
+  getRpcServer,
+  prepareVaultTransactionXdr,
+} from "../../../lib/stellar";
+import { STELLAR_CONFIG, stellarTxUrl } from "../../../lib/config";
+import { getDb, vaultEvents } from "../../../db";
+
+export const dynamic = "force-dynamic";
+
+const PrepareSchema = z.object({
+  walletAddress: z.string().regex(/^G[A-Z2-7]{55}$/),
+  action: z.enum([
+    "deposit",
+    "withdraw",
+    "withdraw_refund",
+    "redeposit_refund",
+    "trustline",
+    "submit",
+  ]),
+  amountUsdc: z.number().positive().optional(),
+  signedXdr: z.string().optional(),
+  eventType: z.string().optional(),
+});
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const parsed = PrepareSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid vault transaction request", issues: parsed.error.issues },
+        { status: 400 },
+      );
+    }
+
+    const { walletAddress, action, amountUsdc, signedXdr, eventType } = parsed.data;
+
+    // Submit a Freighter-signed transaction XDR to Stellar Testnet RPC
+    if (action === "submit") {
+      if (!signedXdr) {
+        return NextResponse.json({ error: "signedXdr is required" }, { status: 400 });
+      }
+      const server = getRpcServer();
+      const tx = new Transaction(signedXdr, STELLAR_CONFIG.networkPassphrase);
+      const sendRes = await server.sendTransaction(tx);
+      if (sendRes.status === "ERROR") {
+        return NextResponse.json(
+          { error: "Transaction rejected by Soroban RPC", details: sendRes.errorResult },
+          { status: 400 },
+        );
+      }
+
+      // Poll up to 15 seconds for ledger confirmation
+      let finalStatus = sendRes.status;
+      for (let i = 0; i < 10; i++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        const getRes = await server.getTransaction(sendRes.hash);
+        if (getRes.status === "SUCCESS") {
+          finalStatus = "SUCCESS" as any;
+          break;
+        }
+        if (getRes.status === "FAILED") {
+          return NextResponse.json(
+            { error: "Transaction failed on-chain", hash: sendRes.hash },
+            { status: 400 },
+          );
+        }
+      }
+
+      const explorerUrl = stellarTxUrl(sendRes.hash);
+      if (process.env.DATABASE_URL) {
+        const db = getDb();
+        await db.insert(vaultEvents).values({
+          id: "ve_" + crypto.randomBytes(8).toString("hex"),
+          walletAddress,
+          poolKind: "User",
+          eventType: eventType || "deposit",
+          amountUsdc: (amountUsdc || 0).toFixed(7),
+          txHash: sendRes.hash,
+          explorerUrl,
+          status: finalStatus === ("SUCCESS" as any) ? "confirmed" : "pending",
+        });
+      }
+
+      return NextResponse.json({
+        hash: sendRes.hash,
+        status: finalStatus,
+        explorerUrl,
+      });
+    }
+
+    const prepared = await prepareVaultTransactionXdr({
+      walletAddress,
+      action,
+      amountUsdc,
+    });
+    return NextResponse.json(prepared);
+  } catch (err: any) {
+    return NextResponse.json(
+      { error: err?.message || "Failed to prepare vault transaction" },
+      { status: 500 },
+    );
+  }
+}
