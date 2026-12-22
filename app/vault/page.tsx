@@ -6,6 +6,7 @@ import {
   Metrics,
   Select,
   Brand,
+  Route,
   models,
   providers,
   chains,
@@ -134,8 +135,7 @@ export default function Vault() {
                                   {models[model].name}
                                 </td>
                                 <td>
-                                  <Brand name={providers[provider]} /> ·{" "}
-                                  {chains[provider]}
+                                  <Route from={providers[provider]} to={chains[provider]} />
                                 </td>
                                 <td>{cost} USDC</td>
                                 <td>

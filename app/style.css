@@ -321,6 +321,9 @@ aside h2 {
   vertical-align: middle;
   white-space: nowrap;
 }
+.route { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.35em; }
+.route > svg { width: 1em; color: #a4d3cb; }
+.brand img { object-fit: contain; }
 .brand img,
 .brand i {
   width: 1.48em;

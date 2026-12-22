@@ -1,4 +1,4 @@
-import { ChevronDown, Copy, Check } from "lucide-react";
+import { ArrowRight, ChevronDown, Copy, Check } from "lucide-react";
 import { useState, type ReactNode } from "react";
 export function Panel({
   tabs,
@@ -100,10 +100,19 @@ export function Brand({ name }: { name: string }) {
     Google: "google-color",
     GPT: "openai",
   };
+  const marks: Record<string, string> = {
+    BlockRun: "blockrun.png",
+    "Venice AI": "venice.png",
+    LibertAI: "libertai.ico",
+    Stellar: "XLM.svg",
+    Solana: "SOL.svg",
+  };
   return (
     <span className="brand">
       {src[name] ? (
         <img alt="" className={name} src={"/" + src[name] + ".svg"} />
+      ) : marks[name] ? (
+        <img alt="" src={"/marks/" + marks[name]} />
       ) : (
         <i aria-hidden className={name.split(" ")[0]}>
           {
@@ -122,6 +131,9 @@ export function Brand({ name }: { name: string }) {
       {!src[name] && name}
     </span>
   );
+}
+export function Route({ from, to }: { from: string; to: string }) {
+  return <span className="route"><Brand name={from} /><ArrowRight aria-hidden /><Brand name={to} /></span>;
 }
 export const models = [
   {
