@@ -669,6 +669,7 @@ progress::-webkit-progress-value {
   min-width: 8em;
   border: 0;
 }
+.glass .policy-result { white-space: normal; font-size: 0.88em; min-width: 9rem; }
 .glass .Blocked {
   background: #ffeb7e;
 }
@@ -1095,9 +1096,7 @@ dialog [role="status"] {
   .sessions td[colspan] {
     grid-column: 1/-1;
   }
-  .books td:last-child {
-    grid-column: 1/-1;
-  }
+  .glass .policy-result { grid-column: 1/-1; text-align: left; }
   .glass tr {
     padding: 0.85em 0;
   }

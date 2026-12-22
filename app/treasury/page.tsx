@@ -1,22 +1,25 @@
 "use client";
 import { useState } from "react";
-import { CalendarDays, ArrowRight, Check, CircleAlert } from "lucide-react";
-import { Panel, Metrics, Select, Brand, providers, chains } from "../ui";
+import { CalendarDays, Check, CircleAlert } from "lucide-react";
+import { Panel, Metrics, Select, Brand, Route, providers, chains } from "../ui";
 const providerBalances = [
   { amount: 248, threshold: 100 },
   { amount: 132.5, threshold: 80 },
   { amount: 84, threshold: 50 },
 ];
+const spendingCaps = { daily: 5000, transfer: 1000 };
+const formatUsdc = (amount: number) => `${amount.toLocaleString("en-US")} USDC`;
 const transfers = [
-  { days: 1, amount: "500", status: "Refilled", result: "Within limits" },
-  { days: 5, amount: "120", status: "Confirmed", result: "Within limits" },
+  { days: 1, amount: 500, chain: "Base", status: "Refilled", result: "Within limits" },
+  { days: 5, amount: 120, chain: "Solana", status: "Confirmed", result: "Within limits" },
   {
     days: 14,
-    amount: "6,500",
+    amount: 6500,
+    chain: "Base",
     status: "Blocked",
-    result: "Above transfer and daily caps",
+    result: `Exceeds the ${formatUsdc(spendingCaps.transfer)} transfer cap and ${formatUsdc(spendingCaps.daily)} daily cap.`,
   },
-  { days: 46, amount: "320", status: "Confirmed", result: "Within limits" },
+  { days: 46, amount: 320, chain: "Solana", status: "Confirmed", result: "Within limits" },
 ];
 const periods = ["Last 7 days", "Last 30 days", "Last 90 days"];
 export default function Treasury() {
@@ -76,8 +79,8 @@ export default function Treasury() {
             <aside>
               <h2>Spending policy</h2>
               {[
-                ["Daily cap", "5,000 USDC"],
-                ["Per transfer", "1,000 USDC"],
+                ["Daily cap", formatUsdc(spendingCaps.daily)],
+                ["Per transfer", formatUsdc(spendingCaps.transfer)],
                 ["Max bridge fee", "0.50%"],
                 ["Min reserve", "2,000 USDC"],
               ].map(([key, value]) => (
@@ -100,7 +103,7 @@ export default function Treasury() {
                       "Rail",
                       "Amount",
                       "Status",
-                      ...(books ? ["Policy check"] : []),
+                      "Policy check",
                     ].map((s) => (
                       <th key={s}>{s}</th>
                     ))}
@@ -109,7 +112,7 @@ export default function Treasury() {
                 <tbody>
                   {transfers
                     .filter((t) => t.days <= parseInt(period.split(" ")[1]))
-                    .map(({ days, amount, status, result }, i) => (
+                    .map(({ days, amount, chain, status, result }) => (
                       <tr key={days}>
                         {books && (
                           <td>
@@ -117,18 +120,17 @@ export default function Treasury() {
                           </td>
                         )}
                         <td>
-                          <Brand name="Stellar" /> <ArrowRight />{" "}
-                          <Brand name={chains[i % 2]} />
+                          <Route from="Stellar" to={chain} />
                         </td>
                         <td>CCTP</td>
-                        <td>{amount} USDC</td>
+                        <td>{formatUsdc(amount)}</td>
                         <td>
                           <span className={"badge " + status}>
                             {status === "Blocked" ? <CircleAlert /> : <Check />}
                             {status}
                           </span>
                         </td>
-                        {books && <td>{result}</td>}
+                        <td className="policy-result">{result}</td>
                       </tr>
                     ))}
                 </tbody>
