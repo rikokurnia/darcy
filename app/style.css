@@ -9,7 +9,7 @@
   --line: #c3d8d3aa;
   --content-width: 1320px;
   --pad: max(clamp(22px, 3.6vw, 56px), calc((100% - var(--content-width)) / 2));
-  --bar: clamp(70px, 6vw, 94px);
+  --bar: 68px;
   --top: clamp(178px, 15vw, 242px);
   --radius: clamp(28px, 3vw, 52px);
   font:
