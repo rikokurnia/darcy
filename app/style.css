@@ -125,7 +125,7 @@ nav,
   align-items: center;
   border-radius: 50px;
   background: #00363c;
-  padding: 6px 10px;
+  padding: 4px 6px;
   color: var(--paper);
   font-weight: 550;
 }
@@ -133,13 +133,13 @@ nav a,
 .switch button,
 .lime {
   border-radius: 50px;
-  min-height: 2.45rem;
+  min-height: 2.25rem;
   padding: 0.43em 1.4em;
   white-space: nowrap;
 }
 nav a {
-  width: 8.4rem;
-  font-size: 1.07rem;
+  width: 6.5rem;
+  font-size: 0.9375rem;
 }
 .lime,
 [aria-current],
@@ -149,7 +149,7 @@ nav a {
   font-weight: 680;
 }
 .lime {
-  font-size: 1.06rem;
+  font-size: 0.9375rem;
 }
 .hero {
   height: var(--top);
