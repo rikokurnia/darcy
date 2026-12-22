@@ -42,10 +42,10 @@ export default function Vault() {
       <div className="hero vault">
         <Metrics
           items={[
+            ["Available USDC", "501.46"],
             ["Principal", "500.00 USDC"],
             ["Accrued yield", "+1.46 USDC"],
             ["Blend APY", "3.82%"],
-            ["Available", "501.46 USDC"],
           ]}
         />
         <small>Sample balances and activity · Vault offline</small>
