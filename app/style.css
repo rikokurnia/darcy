@@ -456,6 +456,16 @@ th {
   padding: 0.48em 0.6em;
 }
 .rate-assumption { margin: 0.15rem 0 0.5rem; font-size: 0.875em; color: #d1e8e1; }
+.route-status > span { display: inline-flex; align-items: center; }
+.lowest-cost {
+  margin-inline-start: 0.4em;
+  padding: 0.16em 0.5em;
+  border-radius: 1em;
+  background: #d2f6bb;
+  color: #103525;
+  font-size: 0.78em;
+}
+.lowest-cost:first-child { margin-inline-start: 0; }
 .rates .estimate { font-weight: 760; }
 .rates {
   border-spacing: 0 0.18em;
