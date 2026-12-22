@@ -790,7 +790,7 @@ dialog [role="status"] {
 @media (max-width: 620px) {
   :root {
     --bar: 60px;
-    --top: 258px;
+    --top: 216px;
     --pad: 4vw;
     --radius: 20px;
   }
@@ -827,7 +827,7 @@ dialog [role="status"] {
   }
   .hero {
     justify-content: flex-end;
-    padding-bottom: 3.2em;
+    padding-bottom: 2.65em;
     gap: 0.7em;
   }
   .filters {
@@ -865,8 +865,8 @@ dialog [role="status"] {
   .vault .metrics > div:first-child {
     padding-left: 0;
   }
-  .vault .hero {
-    padding-bottom: 4em;
+  .hero.vault {
+    padding-bottom: 2.65em;
   }
   .treasury {
     padding-bottom: 2.3em;
