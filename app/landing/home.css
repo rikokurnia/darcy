@@ -67,3 +67,46 @@ html:has(.darcy){scroll-behavior:smooth}
 .bottom .pill{color:#00262c;background:#e2ff5e;margin-top:.4em}
 .terrain{position:relative;aspect-ratio:4;margin-top:1%}
 .terrain canvas,.terrain svg{position:absolute;inset:0;width:100%;height:100%;opacity:1}
+
+@keyframes unfold {
+  from { transform:scale(.42,.025); opacity:0 }
+  16% {opacity:1}
+  42% {transform:scale(.95,.12)}
+  100% {transform:scale(1)}
+}
+@keyframes expand {
+  from {transform:scaleY(.03);opacity:0}
+  25% {opacity:1}
+  to {transform:scaleY(1)}
+}
+.chip-open{animation:unfold 1.05s cubic-bezier(.22,.85,.23,1) backwards}
+.receipt-open,.vault-open,.net-open{transform-origin:506px 350px;animation:expand .96s .43s cubic-bezier(.2,.85,.23,1) backwards}
+.vault-open{animation-delay:.58s}
+@keyframes route{0%,23%{opacity:1}25%,99%{opacity:0}100%{opacity:1}}
+@keyframes offer{0%,30%{opacity:1}33%,99%{opacity:0}100%{opacity:1}}
+.chosen{animation:route 12s linear infinite}
+.chosen.offer{animation:offer 9s linear infinite}
+@keyframes bits{to{stroke-dashoffset:-84}}
+.bits{animation:bits 3s linear infinite}
+@keyframes packets{to{stroke-dashoffset:-122}}
+.pulses{animation:packets 3s linear infinite;filter:drop-shadow(0 0 4px #baff00)}
+.terrain .pulses{animation-duration:4s}
+@keyframes yield{to{transform:translateX(120px)}}
+.yield-flow{animation:yield 1.8s linear infinite}
+@keyframes print-out{from{transform:translateY(-13px);opacity:0}50%{opacity:1}to{transform:translateY(8px);opacity:0}}
+.output{animation:print-out 1.8s linear infinite}
+@keyframes illuminate{50%{fill-opacity:.64}}
+.total{animation:illuminate 1.8s .6s infinite}
+@keyframes float-step{50%{transform:translateY(-5px)}}
+.hovering{animation:float-step 4s ease-in-out infinite}
+.prompt{animation:illuminate 1s steps(2) infinite}
+@supports (animation-timeline:view()){
+ .milestone,.partner-copy{animation:arrive linear both;animation-timeline:view();animation-range:entry 0% entry 45%}
+ @keyframes arrive{from{opacity:.25;translate:0 25px}to{opacity:1;translate:0 0}}
+}
+@media(prefers-reduced-motion:reduce){
+ html:has(.darcy){scroll-behavior:auto}
+ .darcy *{animation:none!important;transition:none!important}
+ .chosen{opacity:0}
+ .chosen[style*="0s"]{opacity:1}
+}
