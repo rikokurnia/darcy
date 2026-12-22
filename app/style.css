@@ -321,6 +321,19 @@ aside h2 {
   vertical-align: middle;
   white-space: nowrap;
 }
+.route {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35em;
+}
+.route > svg {
+  width: 1em;
+  color: #a4d3cb;
+}
+.brand img {
+  object-fit: contain;
+}
 .brand img,
 .brand i {
   width: 1.48em;
@@ -455,6 +468,31 @@ th {
   font-weight: 600;
   padding: 0.48em 0.6em;
 }
+.rate-assumption {
+  margin: 0.15rem 0 0.5rem;
+  font-size: 0.875em;
+  color: #d1e8e1;
+}
+.rates .route-status {
+  white-space: normal;
+}
+.route-status > span {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+}
+.lowest-cost {
+  margin-inline-end: 0.3em;
+  padding: 0.16em 0.5em;
+  border-radius: 1em;
+  background: #d2f6bb;
+  color: #103525;
+  font-size: 0.78em;
+}
+
+.rates .estimate {
+  font-weight: 760;
+}
 .rates {
   border-spacing: 0 0.18em;
 }
@@ -531,6 +569,10 @@ pre button,
 .vault .metrics > div {
   width: 25%;
 }
+.vault .metrics > div:first-child strong {
+  font-size: clamp(1.65rem, 3.2vw, 2.55rem);
+  color: #00534d;
+}
 .vault strong {
   font-size: clamp(22px, 2.15vw, 30px);
   max-width: 5em;
@@ -570,6 +612,29 @@ pre button,
 .sessions th {
   padding: 0.75em 0.3em;
 }
+.client-type {
+  display: block;
+  color: #c3ddd6;
+}
+.receipt-detail dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.75rem;
+  margin: 0;
+  padding: 0.75rem;
+  background: #002d32;
+  border-radius: 0.6rem;
+}
+.receipt-detail dt {
+  font-size: 0.85em;
+  color: #c3ddd6;
+}
+.receipt-detail dd {
+  margin: 0.15em 0 0;
+}
+.receipt button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
 .sessions img {
   margin-right: 0.5em;
 }
@@ -603,6 +668,22 @@ pre button,
 }
 .balances h2 {
   margin: 0.2em 0;
+}
+.balance-health {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.32rem 0.65rem;
+}
+.balance-health > span {
+  color: #194931;
+  background: #d5ecb8;
+  padding: 0.12rem 0.5rem;
+  border-radius: 1em;
+}
+.balance-health > .needs-refill {
+  color: #604100;
+  background: #ffeb9e;
 }
 progress {
   display: block;
@@ -641,6 +722,11 @@ progress::-webkit-progress-value {
   font-weight: 650;
   min-width: 8em;
   border: 0;
+}
+.glass .policy-result {
+  white-space: normal;
+  font-size: 0.88em;
+  min-width: 9rem;
 }
 .glass .Blocked {
   background: #ffeb7e;
@@ -1047,9 +1133,17 @@ dialog [role="status"] {
   .rates td:nth-child(4):before {
     content: "Out ";
   }
-  .rates td:last-child {
+  .rates .estimate {
     grid-area: 2/2/3/4;
     text-align: right;
+  }
+  .rates .estimate::after {
+    content: " USDC est.";
+    font-weight: 500;
+  }
+  .rates .route-status {
+    grid-column: 1/-1;
+    text-align: left;
   }
   .sessions .receipt td:nth-child(3) {
     grid-area: 2/1;
@@ -1066,8 +1160,9 @@ dialog [role="status"] {
   .sessions td[colspan] {
     grid-column: 1/-1;
   }
-  .books td:last-child {
+  .glass .policy-result {
     grid-column: 1/-1;
+    text-align: left;
   }
   .glass tr {
     padding: 0.85em 0;

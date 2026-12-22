@@ -399,8 +399,11 @@ export default function Catalog() {
                       icon={<ArrowDownUp />}
                     />
                   </div>
+                  <p className="rate-assumption" id="rate-assumption">
+                    Estimates use 1,000 input and 1,000 output tokens.
+                  </p>
                   <div className="scroll">
-                    <table className="rates">
+                    <table className="rates" aria-describedby="rate-assumption">
                       <thead>
                         <tr>
                           {[

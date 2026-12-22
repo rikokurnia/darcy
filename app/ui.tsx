@@ -1,4 +1,4 @@
-import { ChevronDown, Copy, Check } from "lucide-react";
+import { ArrowRight, ChevronDown, Copy, Check } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { CHAIN_LOGOS, PROVIDER_LOGOS } from "../lib/model-logos";
 
