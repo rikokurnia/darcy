@@ -1365,6 +1365,20 @@ dialog .mono-logo {
   color: var(--lime);
   border: 1px solid #e1fb0066;
 }
+.yield-tooltip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  margin: 0.45rem 0 0.3rem;
+  padding: 0.42rem 0.65rem;
+  border-radius: 0.6rem;
+  background: #00272c;
+  border: 1px solid var(--line);
+  font-size: 0.82em;
+}
+.yield-tooltip strong {
+  color: var(--lime);
+}
 @media (max-width: 960px) {
   .balances {
     grid-template-columns: repeat(2, 1fr);

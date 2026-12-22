@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 
 type Receipt = { createdAt: string; userYieldUsedUsdc: string };
 
@@ -33,6 +33,7 @@ export default function YieldChart({
   status: "loading" | "unavailable" | "ready";
 }) {
   const id = useId();
+  const [hoveredDate, setHoveredDate] = useState<number | null>(null);
   const daily = dailyYield(receipts);
   if (status === "unavailable" || !daily.length) {
     return (
@@ -69,12 +70,14 @@ export default function YieldChart({
 
   const first = points[0];
   const last = points[points.length - 1];
+  const activePoint =
+    points.find((p) => p.date === hoveredDate) ?? last;
   const stroke =
     `M${first.x} ${baseline}` + points.map(({ x, y }) => `H${x}V${y}`).join("");
   const fill = `${stroke}V${baseline}Z`;
 
   return (
-    <figure className="yield-chart">
+    <figure className="yield-chart" onMouseLeave={() => setHoveredDate(null)}>
       <figcaption id={`${id}-caption`}>
         Cumulative yield from recent receipts
       </figcaption>
@@ -109,18 +112,42 @@ export default function YieldChart({
           <path d={fill} fill={`url(#${id}-dots)`} />
         )}
         <path className="yield-chart-line" d={stroke} />
-        {points.map((point) => (
-          <circle
-            key={point.date}
-            cx={point.x}
-            cy={point.y}
-            r={point === last ? 4 : 2.5}
-            fill="var(--lime)"
-          >
-            <title>{`${dateLabel.format(point.date * day)}: ${point.total.toFixed(7)} USDC cumulative`}</title>
-          </circle>
-        ))}
+        {points.map((point) => {
+          const isActive = point.date === activePoint.date;
+          return (
+            <g key={point.date}>
+              <circle
+                cx={point.x}
+                cy={point.y}
+                r={isActive ? 5 : 3}
+                fill={isActive ? "#ffffff" : "var(--lime)"}
+                stroke="#00393e"
+                strokeWidth="1.2"
+                style={{ cursor: "pointer" }}
+                onMouseEnter={() => setHoveredDate(point.date)}
+                onFocus={() => setHoveredDate(point.date)}
+                tabIndex={0}
+              >
+                <title>{`${dateLabel.format(point.date * day)}: +${point.amount.toFixed(7)} USDC (${point.total.toFixed(7)} USDC cumulative)`}</title>
+              </circle>
+              <circle
+                cx={point.x}
+                cy={point.y}
+                r={12}
+                fill="transparent"
+                style={{ cursor: "pointer" }}
+                onMouseEnter={() => setHoveredDate(point.date)}
+              />
+            </g>
+          );
+        })}
       </svg>
+      <div className="yield-tooltip" role="status" aria-live="polite">
+        <strong>{dateLabel.format(activePoint.date * day)}</strong>
+        <span>
+          +{activePoint.amount.toFixed(6)} USDC · Total {activePoint.total.toFixed(6)} USDC
+        </span>
+      </div>
       <div className="yield-chart-dates" aria-hidden="true">
         <time>{firstDate}</time>
         {firstDay !== lastDay && <time>{lastDate}</time>}
