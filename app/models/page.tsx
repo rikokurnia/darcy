@@ -26,10 +26,16 @@ export default function Catalog() {
     [route, choose] = useState(-1),
     [cap, limit] = useState("1.00");
   useEffect(() => {
-    if (location.hash === "#api-setup") {
+    if (["#api-setup", "#quickstart"].includes(location.hash)) {
       setTab("API Setup");
     }
   }, []);
+  useEffect(() => {
+    if (tab !== "API Setup") return;
+    const target = document.getElementById(location.hash.slice(1));
+    if (target instanceof HTMLDetailsElement) target.open = true;
+    target?.scrollIntoView({ block: "center" });
+  }, [tab]);
   const matches = (i: number) =>
     (provider === "All providers" || provider === providers[i]) &&
     (chain === "All chains" || chain === chains[i]);
@@ -272,7 +278,7 @@ export default function Catalog() {
                         <CopyButton text={config} />
                         {config}
                       </pre>
-                      <details>
+                      <details id="quickstart">
                         <summary>cURL example</summary>
                         <pre>
                           {"curl " +

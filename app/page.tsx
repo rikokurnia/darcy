@@ -43,7 +43,7 @@ export default function Home(){
  <div className="frame bottom">
  <div><Logo/><p>AI inference on Stellar.</p></div>
  <div><strong>Product</strong><a href="/models">Models</a><a href="/vault">Vault</a><a href="/treasury">Treasury</a></div>
- <div><strong>Developers</strong><a href={docs}>API docs</a><a href={docs}>Quickstart</a></div>
+ <div><strong>Developers</strong><a href={docs}>API docs</a><a href="/models#quickstart">Quickstart</a></div>
  <Launch/>
  </div>
  <Landscape/>
