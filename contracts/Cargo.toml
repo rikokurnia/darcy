@@ -4,6 +4,7 @@ members = [
     "darcy-vault",
     "darcy-channel",
     "darcy-policy",
+    "darcy-gmp",
 ]
 
 [workspace.dependencies]

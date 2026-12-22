@@ -461,6 +461,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "darcy-gmp"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "darcy-policy"
 version = "0.1.0"
 dependencies = [
