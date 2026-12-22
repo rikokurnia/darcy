@@ -55,14 +55,6 @@ export function Print() {
           <stop stopColor={ink} stopOpacity=".85" />
           <stop offset="1" stopColor={ink} stopOpacity="0" />
         </radialGradient>
-        <linearGradient id="brand-green" x2="1" y2=".4">
-          <stop stopColor="#00ab70" />
-          <stop offset="1" stopColor="#bdff00" />
-        </linearGradient>
-        <linearGradient id="brand-fold" x2="1" y2=".55">
-          <stop stopColor="#007347" />
-          <stop offset="1" stopColor="#77ec00" />
-        </linearGradient>
       </defs>
     </svg>
   );
@@ -70,14 +62,7 @@ export function Print() {
 export function Logo() {
   return (
     <a className="darcy-logo" href="#top">
-      <svg viewBox="0 0 68 50" aria-hidden="true">
-        {[0, 180].map((angle) => (
-          <g key={angle} transform={"rotate(" + angle + " 34 25)"}>
-            <path fill="url(#brand-fold)" d="M0 17 28 34 13 44 0 36Z" />
-            <path fill="url(#brand-green)" d="M0 17 30 0 44 9 0 36Z" />
-          </g>
-        ))}
-      </svg>
+      <img src="/marks/darcy.webp" width={240} height={198} alt="" />
       Darcy
     </a>
   );

@@ -59,9 +59,9 @@ html:has(.darcy) {
   font-weight: 830;
   width: max-content;
 }
-.darcy-logo svg {
-  width: 1.42em;
-  height: 1.08em;
+.darcy-logo img {
+  width: 1.31em;
+  height: auto;
 }
 .topbar [role="navigation"] {
   display: flex;
