@@ -52,6 +52,7 @@ export const CROSS_CHAIN_DESTINATIONS = {
     rpcUrl: process.env.SOLANA_DEVNET_RPC_URL || "https://api.devnet.solana.com",
     usdcAddress: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
     explorerTxBase: "https://solscan.io/tx/",
+    explorerTxSuffix: "?cluster=devnet",
     explorerAddressBase: "https://solscan.io/account/",
   },
   Arbitrum: {
@@ -71,7 +72,7 @@ export const CROSS_CHAIN_DESTINATIONS = {
     chainId: 80002,
     cctpDomain: 7,
     axelarChain: "polygon-sepolia",
-    rpcUrl: process.env.POLYGON_AMOY_RPC_URL || "https://rpc-amoy.polygon.technology",
+    rpcUrl: process.env.POLYGON_AMOY_RPC_URL || "https://polygon-amoy-bor-rpc.publicnode.com",
     usdcAddress: "0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582",
     cctpMessageTransmitterV2: "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
     axelarGateway: "0xe432150cce91c13a887f7D836923d5597adD8E31",
@@ -87,11 +88,17 @@ export function getDeployedContracts() {
     vaultContractId: process.env.NEXT_PUBLIC_DARCY_VAULT_CONTRACT_ID || "",
     channelContractId: process.env.NEXT_PUBLIC_DARCY_CHANNEL_CONTRACT_ID || "",
     policyContractId: process.env.NEXT_PUBLIC_DARCY_POLICY_CONTRACT_ID || "",
+    gmpContractId: process.env.NEXT_PUBLIC_DARCY_GMP_CONTRACT_ID || "",
     operatorAddress: process.env.NEXT_PUBLIC_OPERATOR_STELLAR_ADDRESS || "",
     agentAddress: process.env.NEXT_PUBLIC_AGENT_STELLAR_ADDRESS || "",
     evmRelayerAddress: process.env.NEXT_PUBLIC_EVM_RELAYER_ADDRESS || "",
+    solanaRelayerAddress: process.env.NEXT_PUBLIC_SOLANA_RELAYER_ADDRESS || "",
     axelarReceiverAddress: process.env.NEXT_PUBLIC_AXELAR_RECEIVER_ADDRESS || "",
   };
+}
+
+export function solanaDevnetTxUrl(sig: string) {
+  return `https://solscan.io/tx/${sig}?cluster=devnet`;
 }
 
 export function stellarTxUrl(hash: string) {
