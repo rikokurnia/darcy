@@ -206,9 +206,12 @@ export default function Vault() {
               status={loading ? "loading" : summary ? "ready" : "unavailable"}
             />
             <span>Yield strategy</span>
-            <h2>
-              <Brand name="Blend" />
+            <h2 style={{ fontSize: "1.02rem", lineHeight: 1.3 }}>
+              <Brand name="Blend" /> Blend-Compatible Adapter
             </h2>
+            <small style={{ display: "block", opacity: 0.85, marginTop: "0.3rem", fontSize: "0.8em", lineHeight: 1.4 }}>
+              Circle Testnet USDC SEP-41 adapter. Blend TestnetV2 uses a separate faucet USDC issuer; on Mainnet both share canonical Circle USDC.
+            </small>
             {claimableRefund > 0 && (
               <div style={{ marginTop: "1rem", fontSize: "0.88em" }}>
                 <strong>Claimable refund: {claimableRefund.toFixed(6)} USDC</strong>
