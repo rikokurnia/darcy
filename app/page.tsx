@@ -3,6 +3,7 @@ import { Print, Logo } from "./landing/print"
 import { HeroArt } from "./landing/hero"
 import { Steps, Stream } from "./landing/steps"
 import { Providers } from "./landing/providers"
+import { Motion } from "./landing/motion"
 import { Landscape } from "./landing/terrain"
 import "./landing/home.css"
 
@@ -18,7 +19,7 @@ function Launch(){
 
 export default function Home(){
  return <main className="darcy" id="top">
- <Print/>
+ <Motion/><Print/>
  <div role="banner" className="frame topbar">
  <Logo/>
  <div role="navigation" aria-label="Main">

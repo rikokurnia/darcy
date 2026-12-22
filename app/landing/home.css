@@ -68,6 +68,7 @@ html:has(.darcy){scroll-behavior:smooth}
 .terrain{position:relative;aspect-ratio:4;margin-top:1%}
 .terrain canvas,.terrain svg{position:absolute;inset:0;width:100%;height:100%;opacity:1}
 
+.darcy .asleep * {animation-play-state:paused}
 @keyframes unfold {
   from { transform:scale(.42,.025); opacity:0 }
   16% {opacity:1}

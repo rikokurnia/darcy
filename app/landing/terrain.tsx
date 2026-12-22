@@ -3,6 +3,7 @@ import {useEffect,useRef} from "react"
 
 // Each row is a contour, projected toward the viewer as depth increases.
 const W=1440,H=360
+const road="M825 156 C745 175 984 155 953 185 S1230 206 1005 227 S534 295 270 249 S70 252 -12 260"
 const peaks=[
  [[60,105,190],[552,99,170],[1000,145,190],[1330,102,144]],
  [[155,130,235],[330,189,327],[1248,190,314]],
@@ -47,13 +48,13 @@ function paint(canvas:HTMLCanvasElement){
  c.globalAlpha=1
  }
  if(layer===2){
- const road=new Path2D("M825 156 C745 175 984 155 953 185 S1230 206 1005 227 S534 295 270 249 S70 252 -12 260")
+ const path=new Path2D(road)
  c.strokeStyle="#dfff39"
  c.lineWidth=4
  c.setLineDash([2,4])
  c.shadowColor="#b9ff00"
  c.shadowBlur=14
- c.stroke(road)
+ c.stroke(path)
  c.shadowBlur=0
  }
  })
@@ -76,7 +77,7 @@ export function Landscape(){
  return <div className="terrain" aria-hidden="true">
  <canvas ref={ref} width={W*2} height={H*2}/>
  <svg viewBox="0 0 1440 360">
- <path d="M825 156 C745 175 984 155 953 185 S1230 206 1005 227 S534 295 270 249 S70 252 -12 260" className="pulses" stroke="#faffac" strokeLinecap="round" strokeWidth="6" strokeDasharray="1 121" fill="none"/>
+ <path d={road} className="pulses" stroke="#faffac" strokeLinecap="round" strokeWidth="6" strokeDasharray="1 121" fill="none"/>
  </svg>
  </div>
 }

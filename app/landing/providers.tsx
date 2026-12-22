@@ -13,7 +13,7 @@ export function Providers(){
  <svg viewBox="0 0 638 325" className="diagram" role="img" aria-label="An API request routed between BlockRun, Venice AI and LibertAI">
  <g transform="translate(208 167)">
  <ellipse rx="135" ry="56" fill="url(#shade)"/>
- {Array.from({length:19},(_,i)=><ellipse key={i} rx={80+i*12} ry={32+i*6} stroke={i%2?ink:"#4baf42"} fill="none" strokeDasharray={i%3?"1 5":"2 5"} strokeWidth={i%3?2:4} opacity={.9-i*.04} className="bits"/>)}
+ {Array.from({length:19},(_,i)=><ellipse key={i} rx={80+i*12} ry={32+i*6} stroke={i%2?ink:"#4baf42"} fill="none" strokeDasharray={i%3?"1 5":"2 5"} strokeWidth={i%3?2:4} opacity={.9-i*.04} className={i%3===0?"bits":undefined}/>)}
  {[-134,-108,102,130].map((y,i)=><text y={y} key={i} fill="#63b600" fontSize="13">{"· % + > # / + = › ".repeat(2)}</text>)}
  </g>
  {providers.map(([name,file],i)=>{
