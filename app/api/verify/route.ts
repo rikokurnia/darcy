@@ -62,6 +62,12 @@ export async function GET() {
             ? stellarContractUrl(contracts.policyContractId)
             : null,
         },
+        gmp: {
+          id: contracts.gmpContractId || null,
+          explorerUrl: contracts.gmpContractId
+            ? stellarContractUrl(contracts.gmpContractId)
+            : null,
+        },
       },
       externalProtocols: {
         cctpTokenMessengerMinter: STELLAR_CONFIG.cctpTokenMessengerMinter,
