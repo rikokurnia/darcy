@@ -1,90 +1,260 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
   ArrowDownUp,
   ChevronRight,
   CircleCheck,
+  RefreshCw,
   Search,
+  Trash2,
 } from "lucide-react";
 import {
   Panel,
   Select,
   CopyButton,
   Brand,
-  models,
-  providers,
-  chains,
+  ModelLogo,
+  SUPPORTED_PROVIDERS,
+  SUPPORTED_CHAINS,
 } from "../ui";
+import { useWallet } from "../wallet-context";
+import type { CatalogResponse, LiveModelEntry, LiveRoute } from "../../lib/providers";
+
+interface IssuedCredential {
+  id: string;
+  token?: string;
+  tokenPrefix: string;
+  label: string;
+  clientType: string;
+  sessionCapUsdc: string | number;
+  spentUsdc?: string;
+  spendYieldOnly: boolean;
+  expiresAt: string;
+  revokedAt?: string | null;
+}
+
 export default function Catalog() {
-  const [tab, setTab] = useState("Routes"),
-    [query, search] = useState(""),
-    [provider, setProvider] = useState("All providers"),
-    [chain, setChain] = useState("All chains"),
-    [sort, setSort] = useState("Lowest cost"),
-    [id, select] = useState(""),
-    [route, choose] = useState(-1),
-    [cap, limit] = useState("1.00");
+  const { wallet } = useWallet();
+  const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const [tab, setTab] = useState("Routes");
+  const [query, search] = useState("");
+  const [provider, setProvider] = useState("All providers");
+  const [chain, setChain] = useState("All chains");
+  const [sort, setSort] = useState("Lowest cost");
+  const [selectedId, setSelectedId] = useState("");
+  const [selectedRouteKey, setSelectedRouteKey] = useState("");
+
+  // API Setup state
+  const [cap, setCap] = useState("1.00");
+  const [expiryHours, setExpiryHours] = useState("24");
+  const [clientLabel, setClientLabel] = useState("Research Agent");
+  const [clientType, setClientType] = useState<"Apps" | "Agents">("Agents");
+  const [spendYieldOnly, setSpendYieldOnly] = useState(false);
+  const [issuing, setIssuing] = useState(false);
+  const [issuedToken, setIssuedToken] = useState<string>("");
+  const [credError, setCredError] = useState("");
+  const [credentials, setCredentials] = useState<IssuedCredential[]>([]);
+  const [origin, setOrigin] = useState("https://darcy.vercel.app");
+
+  const loadCatalog = useCallback(async (refresh = false) => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/models${refresh ? "?refresh=1" : ""}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error(`Catalog HTTP ${res.status}`);
+      const data: CatalogResponse = await res.json();
+      setCatalog(data);
+    } catch (e: any) {
+      setError(e?.message || "Failed to fetch live model catalog");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const loadCredentials = useCallback(async () => {
+    if (!wallet) {
+      setCredentials([]);
+      return;
+    }
+    try {
+      const res = await fetch(`/api/credentials?wallet=${encodeURIComponent(wallet)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      setCredentials(data.credentials || []);
+    } catch {
+      // ignore
+    }
+  }, [wallet]);
+
   useEffect(() => {
+    setOrigin(window.location.origin);
+    loadCatalog(false);
     if (["#api-setup", "#quickstart"].includes(location.hash)) {
       setTab("API Setup");
     }
-  }, []);
+  }, [loadCatalog]);
+
+  useEffect(() => {
+    loadCredentials();
+  }, [loadCredentials]);
+
   useEffect(() => {
     if (tab !== "API Setup") return;
     const target = document.getElementById(location.hash.slice(1));
     if (target instanceof HTMLDetailsElement) target.open = true;
     target?.scrollIntoView({ block: "center" });
   }, [tab]);
-  const matches = (i: number) =>
-    (provider === "All providers" || provider === providers[i]) &&
-    (chain === "All chains" || chain === chains[i]);
-  const list = models.filter(
-    (m) =>
-      (m.name + " " + m.id)
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()) &&
-      m.rates.some((_, i) => matches(i)),
+
+  const routeMatches = useCallback(
+    (r: LiveRoute) =>
+      (provider === "All providers" || r.provider === provider) &&
+      (chain === "All chains" || r.chain === chain),
+    [provider, chain],
   );
-  const model = list.find((m) => m.id === id) ?? list[0];
-  const routes =
-    model?.rates
-      .map(([input, output], i) => ({
-        i,
-        input,
-        output,
-        total: (input + output) / 100000,
-      }))
-      .filter((r) => matches(r.i)) ?? [];
-  // Sample rates are cents per million tokens, with 1K tokens in each direction.
-  const active =
-    routes.find((r) => r.i === route) ??
-    routes.reduce(
-      (best, current) => (current.total < best.total ? current : best),
-      routes[0],
+
+  const list: LiveModelEntry[] = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (catalog?.models || []).filter(
+      (m) =>
+        (!q ||
+          `${m.name} ${m.id} ${m.family}`.toLowerCase().includes(q)) &&
+        m.routes.some(routeMatches),
     );
-  const auto = active?.i !== route;
-  const endpoint =
-    (process.env.NEXT_PUBLIC_GATEWAY_URL || "https://gateway.example") +
-    "/v1/chat/completions";
-  const config = JSON.stringify(
+  }, [catalog, query, routeMatches]);
+
+  const model = useMemo(
+    () => list.find((m) => m.id === selectedId) ?? list[0] ?? null,
+    [list, selectedId],
+  );
+
+  const routes = useMemo(() => {
+    if (!model) return [];
+    return model.routes
+      .filter(routeMatches)
+      .slice()
+      .sort(
+        (a, b) =>
+          (a.estTotal1kIn1kOut - b.estTotal1kIn1kOut) *
+          (sort === "Lowest cost" ? 1 : -1),
+      );
+  }, [model, routeMatches, sort]);
+
+  const cheapestRoute = useMemo(() => {
+    if (routes.length === 0) return null;
+    return routes.reduce((best, cur) =>
+      cur.estTotal1kIn1kOut < best.estTotal1kIn1kOut ? cur : best,
+    );
+  }, [routes]);
+
+  const activeRoute = useMemo(() => {
+    if (!routes.length) return null;
+    return (
+      routes.find((r) => `${r.provider}:${r.chain}` === selectedRouteKey) ??
+      cheapestRoute
+    );
+  }, [routes, selectedRouteKey, cheapestRoute]);
+
+  const isAuto =
+    !selectedRouteKey ||
+    (activeRoute !== null &&
+      `${activeRoute.provider}:${activeRoute.chain}` !== selectedRouteKey);
+
+  const endpoint = `${origin}/v1/chat/completions`;
+  const configJson = JSON.stringify(
     {
-      model: model?.id,
-      provider: auto
+      model: model?.id || "nvidia/nemotron-3.5-lightning",
+      provider: isAuto
         ? provider === "All providers"
           ? "auto"
           : provider
-        : providers[route],
-      chain: auto ? (chain === "All chains" ? "auto" : chain) : chains[route],
-      session_limit_usdc: Number(cap),
+        : activeRoute?.provider,
+      chain: isAuto
+        ? chain === "All chains"
+          ? "auto"
+          : chain
+        : activeRoute?.chain,
+      session_limit_usdc: Number(cap) || 1,
+      spend_yield_only: spendYieldOnly,
     },
     null,
     2,
   );
-  function reset() {
-    select("");
-    choose(-1);
+
+  async function issueCredential() {
+    if (!wallet) {
+      setCredError("Connect Freighter wallet first to issue a wallet-scoped session credential.");
+      return;
+    }
+    if (Number(cap) < 0.01) {
+      setCredError("Enter a session limit of at least 0.01 USDC.");
+      return;
+    }
+    setIssuing(true);
+    setCredError("");
+    setIssuedToken("");
+    try {
+      const res = await fetch("/api/credentials", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          walletAddress: wallet,
+          label: clientLabel.trim() || "API Client",
+          clientType,
+          sessionCapUsdc: Number(cap),
+          expiresInHours: Number(expiryHours) || 24,
+          spendYieldOnly,
+          allowedModels: model ? [model.id] : [],
+          preferredProvider: isAuto ? "auto" : activeRoute?.provider || "auto",
+          preferredChain: isAuto ? "auto" : activeRoute?.chain || "auto",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to issue credential");
+      setIssuedToken(data.token);
+      await loadCredentials();
+    } catch (e: any) {
+      setCredError(e?.message || "Failed to issue credential");
+    } finally {
+      setIssuing(false);
+    }
   }
+
+  async function revokeCredential(id: string) {
+    if (!wallet) return;
+    await fetch(
+      `/api/credentials?id=${encodeURIComponent(id)}&wallet=${encodeURIComponent(wallet)}`,
+      { method: "DELETE" },
+    );
+    await loadCredentials();
+  }
+
+  function resetSelection() {
+    setSelectedId("");
+    setSelectedRouteKey("");
+  }
+
+  const quoteTimeLabel = catalog?.fetchedAt
+    ? new Date(catalog.fetchedAt).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })
+    : "";
+
+  const curlSnippet = `curl ${endpoint} \\\n  -H "Authorization: Bearer ${issuedToken || "$DARCY_SESSION_TOKEN"}" \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify({
+    model: model?.id || "nvidia/nemotron-3.5-lightning",
+    messages: [{ role: "user", content: "Summarize Stellar Protocol 30 in one sentence." }],
+    stream: true,
+  })}'`;
+
+  const sdkSnippet = `import OpenAI from "openai";\n\nconst client = new OpenAI({\n  baseURL: "${origin}/v1",\n  apiKey: process.env.DARCY_SESSION_TOKEN,\n});\n\nconst stream = await client.chat.completions.create({\n  model: "${model?.id || "nvidia/nemotron-3.5-lightning"}",\n  messages: [{ role: "user", content: "Hello from Darcy" }],\n  stream: true,\n});`;
+
   return (
     <main>
       <div className="hero">
@@ -94,31 +264,31 @@ export default function Catalog() {
             <input
               type="search"
               aria-label="Search models"
-              placeholder="Search by name or model ID"
+              placeholder="Search live models by name, family, or ID"
               value={query}
               onChange={(e) => {
                 search(e.target.value);
-                reset();
+                resetSelection();
               }}
             />
           </label>
           <Select
             label="Provider"
-            options={["All providers", ...providers]}
+            options={["All providers", ...SUPPORTED_PROVIDERS]}
             value={provider}
             change={(s) => {
               setProvider(s);
-              reset();
+              resetSelection();
             }}
           />
           <span />
           <Select
             label="Chain"
-            options={["All chains", "Base", "Solana"]}
+            options={["All chains", ...SUPPORTED_CHAINS]}
             value={chain}
             change={(s) => {
               setChain(s);
-              reset();
+              resetSelection();
             }}
           />
         </div>
@@ -126,50 +296,84 @@ export default function Catalog() {
       <Panel tabs={["Routes", "API Setup"]} value={tab} change={setTab}>
         <div className="split">
           <aside>
-            <h2>Model catalog</h2>
-            {list.map((m) => (
+            <div className="row" style={{ marginBottom: "0.7rem" }}>
+              <h2 style={{ margin: 0 }}>
+                Live catalog ({list.length})
+              </h2>
               <button
-                key={m.id}
-                className="model"
-                aria-pressed={model === m}
-                onClick={() => {
-                  select(m.id);
-                  choose(-1);
-                }}
+                aria-label="Refresh live quotes"
+                onClick={() => loadCatalog(true)}
+                disabled={loading}
+                title="Refresh live provider quotes"
               >
-                <Brand name={m.brand} />
-                <span>
-                  {m.name}
-                  <small>{m.context} context</small>
-                </span>
-                <ChevronRight />
+                <RefreshCw />
               </button>
-            ))}
+            </div>
+            {loading && !catalog ? (
+              <p>Fetching live quotes from BlockRun, Venice AI, and LibertAI…</p>
+            ) : error && list.length === 0 ? (
+              <p role="alert">{error}</p>
+            ) : (
+              <div className="catalog-list">
+                {list.map((m) => (
+                  <button
+                    key={m.id}
+                    className="model"
+                    aria-pressed={model?.id === m.id}
+                    onClick={() => {
+                      setSelectedId(m.id);
+                      setSelectedRouteKey("");
+                    }}
+                  >
+                    <ModelLogo src={m.logo} alt={m.family} />
+                    <span>
+                      {m.name}
+                      <small>
+                        {m.contextLabel} context · {m.routes.length} route
+                        {m.routes.length > 1 ? "s" : ""}
+                        {m.isFreeUpstream ? " · Free" : ""}
+                      </small>
+                    </span>
+                    <ChevronRight />
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="wave" aria-hidden />
           </aside>
+
           {!model ? (
             <article role="status">
-              <h2>No matching models</h2>
-              <button
-                className="lime"
-                onClick={() => {
-                  reset();
-                  search("");
-                  setProvider("All providers");
-                  setChain("All chains");
-                }}
-              >
-                Clear filters
-              </button>
+              <h2>{loading ? "Loading live models…" : "No matching models"}</h2>
+              {!loading && (
+                <button
+                  className="lime"
+                  onClick={() => {
+                    resetSelection();
+                    search("");
+                    setProvider("All providers");
+                    setChain("All chains");
+                  }}
+                >
+                  Clear filters
+                </button>
+              )}
             </article>
           ) : (
             <article>
               <div className="row">
-                <div>
-                  <h1>{model.name}</h1>
-                  <div className="id">
-                    {model.id}
-                    <CopyButton text={model.id} />
+                <div style={{ display: "flex", alignItems: "center", gap: "0.85rem" }}>
+                  <ModelLogo
+                    src={model.logo}
+                    alt={model.family}
+                    className="header-model-logo"
+                  />
+                  <div>
+                    <h1>{model.name}</h1>
+                    <div className="id">
+                      {model.id}
+                      <CopyButton text={model.id} />
+                    </div>
                   </div>
                 </div>
                 {tab === "Routes" && (
@@ -178,10 +382,15 @@ export default function Catalog() {
                   </button>
                 )}
               </div>
+
               {tab === "Routes" ? (
                 <>
-                  <div className="row meta">
-                    <span>Sample rates　 |　 USDC per 1M tokens</span>
+                  <div className={`row meta ${catalog?.isStale ? "stale" : ""}`}>
+                    <span>
+                      {catalog?.isStale
+                        ? `Stale quote (cached ${quoteTimeLabel})`
+                        : `Live quotes (${quoteTimeLabel}) · 0% Darcy markup · USDC / 1M tokens`}
+                    </span>
                     <Select
                       label="Sort by cost"
                       value={sort}
@@ -199,6 +408,7 @@ export default function Catalog() {
                             "Chain",
                             "Input",
                             "Output",
+                            "Rail",
                             "Status",
                           ].map((s) => (
                             <th key={s}>{s}</th>
@@ -206,93 +416,205 @@ export default function Catalog() {
                         </tr>
                       </thead>
                       <tbody>
-                        {routes
-                          .sort(
-                            (a, b) =>
-                              (a.total - b.total) *
-                              (sort === "Lowest cost" ? 1 : -1),
-                          )
-                          .map((r) => (
+                        {routes.map((r) => {
+                          const key = `${r.provider}:${r.chain}`;
+                          const isSelected =
+                            activeRoute &&
+                            activeRoute.provider === r.provider &&
+                            activeRoute.chain === r.chain;
+                          return (
                             <tr
-                              key={r.i}
-                              className={active === r ? "selected" : ""}
-                              onClick={() => choose(r.i)}
+                              key={key}
+                              className={isSelected ? "selected" : ""}
+                              onClick={() => setSelectedRouteKey(key)}
                             >
                               <td>
                                 <button
-                                  aria-pressed={active === r}
-                                  aria-label={
-                                    "Choose " +
-                                    providers[r.i] +
-                                    " on " +
-                                    chains[r.i]
-                                  }
+                                  aria-pressed={Boolean(isSelected)}
+                                  aria-label={`Choose ${r.provider} on ${r.chain}`}
                                 >
-                                  <Brand name={providers[r.i]} />
+                                  <Brand name={r.provider} />
                                 </button>
                               </td>
                               <td>
-                                <Brand name={chains[r.i]} />
+                                <Brand name={r.chain} />
                               </td>
-                              <td>{(r.input / 100).toFixed(2)}</td>
-                              <td>{(r.output / 100).toFixed(2)}</td>
+                              <td>
+                                {r.isFreeUpstream
+                                  ? "0.00"
+                                  : r.inputPerMillion.toFixed(2)}
+                              </td>
+                              <td>
+                                {r.isFreeUpstream
+                                  ? "0.00"
+                                  : r.outputPerMillion.toFixed(2)}
+                              </td>
+                              <td>{r.rail}</td>
                               <td>
                                 <CircleCheck />
-                                {active === r ? "Selected" : "Ready"}
+                                {isSelected ? "Selected" : r.status}
                               </td>
                             </tr>
-                          ))}
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
                   <footer>
-                    {auto ? (
-                      "Auto · Lowest eligible cost"
+                    {isAuto ? (
+                      "Auto · Lowest eligible cost (0% markup)"
                     ) : (
-                      <button onClick={() => choose(-1)}>
+                      <button onClick={() => setSelectedRouteKey("")}>
                         Use auto routing
                       </button>
                     )}
-                    <span>1K in + 1K out ≈ {active.total.toFixed(5)} USDC</span>
+                    <span>
+                      1K in + 1K out ≈{" "}
+                      {activeRoute
+                        ? activeRoute.estTotal1kIn1kOut.toFixed(6)
+                        : "0.000000"}{" "}
+                      USDC
+                      {model.openrouterBenchmark
+                        ? ` · OpenRouter ref: ${model.openrouterBenchmark.estTotal1kIn1kOut.toFixed(6)} USDC`
+                        : ""}
+                    </span>
                   </footer>
                 </>
               ) : (
                 <div className="setup" id="api-setup">
                   <p>
-                    Endpoint · {endpoint}
+                    OpenAI-compatible endpoint · <strong>{endpoint}</strong>
                     <CopyButton text={endpoint} />
                   </p>
-                  <label>
-                    Session limit (USDC){" "}
+
+                  <div className="setup-grid">
+                    <label>
+                      Session limit (USDC)
+                      <input
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        value={cap}
+                        onChange={(e) => setCap(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Expiry (hours)
+                      <input
+                        type="number"
+                        min="1"
+                        max="720"
+                        value={expiryHours}
+                        onChange={(e) => setExpiryHours(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Client label
+                      <input
+                        type="text"
+                        value={clientLabel}
+                        onChange={(e) => setClientLabel(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Client type
+                      <select
+                        value={clientType}
+                        onChange={(e) =>
+                          setClientType(e.target.value as "Apps" | "Agents")
+                        }
+                      >
+                        <option value="Agents">Agents</option>
+                        <option value="Apps">Apps</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  <label className="setup-check">
                     <input
-                      type="number"
-                      min="0.01"
-                      step="0.01"
-                      value={cap}
-                      onChange={(e) => limit(e.target.value)}
+                      type="checkbox"
+                      checked={spendYieldOnly}
+                      onChange={(e) => setSpendYieldOnly(e.target.checked)}
                     />
+                    Spend Yield Only (reject inference if cost exceeds accrued user yield)
                   </label>
+
+                  <div style={{ marginBottom: "1rem" }}>
+                    <button
+                      className="lime"
+                      disabled={issuing || !wallet}
+                      onClick={issueCredential}
+                    >
+                      {issuing
+                        ? "Issuing credential…"
+                        : wallet
+                          ? "Issue Scoped Session Token"
+                          : "Connect Wallet to Issue Token"}
+                    </button>
+                  </div>
+
+                  {credError && <p role="alert">{credError}</p>}
+
+                  {issuedToken && (
+                    <pre>
+                      <CopyButton text={issuedToken} />
+                      {`# Shown once (private key stays in wallet; cannot withdraw Vault funds)\nexport DARCY_SESSION_TOKEN="${issuedToken}"`}
+                    </pre>
+                  )}
+
                   {Number(cap) >= 0.01 ? (
                     <>
                       <pre>
-                        <CopyButton text={config} />
-                        {config}
+                        <CopyButton text={configJson} />
+                        {configJson}
                       </pre>
-                      <details id="quickstart">
-                        <summary>cURL example</summary>
+                      <details id="quickstart" open>
+                        <summary>cURL example (real streaming SSE)</summary>
                         <pre>
-                          {"curl " +
-                            endpoint +
-                            ' -H "Authorization: Bearer $DARCY_SESSION_TOKEN" -H "Content-Type: application/json" --data-binary @request.json'}
+                          <CopyButton text={curlSnippet} />
+                          {curlSnippet}
                         </pre>
-                        Supply the request body from your API client.
+                      </details>
+                      <details>
+                        <summary>OpenAI SDK / Claude Code / LangChain</summary>
+                        <pre>
+                          <CopyButton text={sdkSnippet} />
+                          {sdkSnippet}
+                        </pre>
                       </details>
                     </>
                   ) : (
                     <p role="alert">Enter at least 0.01 USDC.</p>
                   )}
-                  Example configuration only. Session credentials require a
-                  connected gateway.
+
+                  {wallet && credentials.length > 0 && (
+                    <div style={{ marginTop: "1.2rem" }}>
+                      <h2>Active credentials for {wallet.slice(0, 4)}…{wallet.slice(-4)}</h2>
+                      {credentials.map((c) => (
+                        <div className="cred-row" key={c.id}>
+                          <div>
+                            <strong>{c.label}</strong> ({c.clientType}) ·{" "}
+                            <code>{c.tokenPrefix}</code>
+                            <br />
+                            <small>
+                              Cap {Number(c.sessionCapUsdc).toFixed(2)} USDC · Spent{" "}
+                              {Number(c.spentUsdc || 0).toFixed(4)} USDC
+                              {c.spendYieldOnly ? " · Yield Only" : ""}
+                              {c.revokedAt ? " · Revoked" : ""}
+                            </small>
+                          </div>
+                          {!c.revokedAt && (
+                            <button
+                              aria-label={`Revoke ${c.label}`}
+                              onClick={() => revokeCredential(c.id)}
+                            >
+                              <Trash2 /> Revoke
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </article>
