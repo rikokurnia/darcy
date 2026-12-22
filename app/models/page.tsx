@@ -45,6 +45,10 @@ export default function Catalog() {
   const [provider, setProvider] = useState("All providers");
   const [chain, setChain] = useState("All chains");
   const [sort, setSort] = useState("Lowest cost");
+  const [tokenScale, setTokenScale] = useState<"1K" | "1M">("1M");
+  const [chainLiquidity, setChainLiquidity] = useState<
+    Record<string, { balanceUsdc: number; thresholdUsdc: number; estRefillFeeUsdc: number; rail: string }>
+  >({});
   const [selectedId, setSelectedId] = useState("");
   const [selectedRouteKey, setSelectedRouteKey] = useState("");
 
@@ -95,6 +99,22 @@ export default function Catalog() {
   useEffect(() => {
     setOrigin(window.location.origin);
     loadCatalog(false);
+    fetch("/api/treasury/status?days=30", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((t) => {
+        if (!t?.providerBalances) return;
+        const map: Record<string, { balanceUsdc: number; thresholdUsdc: number; estRefillFeeUsdc: number; rail: string }> = {};
+        for (const b of t.providerBalances) {
+          map[b.chain] = {
+            balanceUsdc: Number(b.balanceUsdc || 0),
+            thresholdUsdc: Number(b.refillThresholdUsdc || 1),
+            estRefillFeeUsdc: Number(b.estRefillFeeUsdc || 0.004),
+            rail: b.rail || "CCTP",
+          };
+        }
+        setChainLiquidity(map);
+      })
+      .catch(() => {});
     if (["#api-setup", "#quickstart"].includes(location.hash)) {
       setTab("API Setup");
     }
@@ -391,16 +411,26 @@ export default function Catalog() {
                         ? `Stale quote (cached ${quoteTimeLabel})`
                         : `Live quotes (${quoteTimeLabel}) · 0% Darcy markup · USDC / 1M tokens`}
                     </span>
-                    <Select
-                      label="Sort by cost"
-                      value={sort}
-                      change={setSort}
-                      options={["Lowest cost", "Highest cost"]}
-                      icon={<ArrowDownUp />}
-                    />
+                    <div style={{ display: "flex", gap: "0.55rem", alignItems: "center", flexWrap: "wrap" }}>
+                      <Select
+                        label="Estimate scale"
+                        value={tokenScale === "1M" ? "1M in / 1M out" : "1K in / 1K out"}
+                        change={(v) => setTokenScale(v.startsWith("1M") ? "1M" : "1K")}
+                        options={["1M in / 1M out", "1K in / 1K out"]}
+                      />
+                      <Select
+                        label="Sort by cost"
+                        value={sort}
+                        change={setSort}
+                        options={["Lowest cost", "Highest cost"]}
+                        icon={<ArrowDownUp />}
+                      />
+                    </div>
                   </div>
                   <p className="rate-assumption" id="rate-assumption">
-                    Estimates use 1,000 input and 1,000 output tokens.
+                    {tokenScale === "1M"
+                      ? "Showing total inference cost for 1,000,000 input + 1,000,000 output tokens, plus live 4C chain relayer liquidity."
+                      : "Showing total inference cost for 1,000 input + 1,000 output tokens, plus live 4C chain relayer liquidity."}
                   </p>
                   <div className="scroll">
                     <table className="rates" aria-describedby="rate-assumption">
@@ -411,8 +441,9 @@ export default function Catalog() {
                             "Chain",
                             "Input",
                             "Output",
-                            "Rail",
-                            "Status",
+                            tokenScale === "1M" ? "Est (1M+1M)" : "Est (1K+1K)",
+                            "4C Rail / Refill",
+                            "Liquidity",
                           ].map((s) => (
                             <th key={s}>{s}</th>
                           ))}
@@ -425,6 +456,12 @@ export default function Catalog() {
                             activeRoute &&
                             activeRoute.provider === r.provider &&
                             activeRoute.chain === r.chain;
+                          const liq = chainLiquidity[r.chain];
+                          const isLow = !r.isFreeUpstream && liq !== undefined && liq.balanceUsdc < liq.thresholdUsdc;
+                          const estScaled =
+                            tokenScale === "1M"
+                              ? r.inputPerMillion + r.outputPerMillion
+                              : r.estTotal1kIn1kOut;
                           return (
                             <tr
                               key={key}
@@ -452,10 +489,26 @@ export default function Catalog() {
                                   ? "0.00"
                                   : r.outputPerMillion.toFixed(2)}
                               </td>
-                              <td>{r.rail}</td>
+                              <td>
+                                {r.isFreeUpstream
+                                  ? "0.00"
+                                  : tokenScale === "1M"
+                                    ? `$${estScaled.toFixed(2)}`
+                                    : `$${estScaled.toFixed(5)}`}
+                              </td>
+                              <td>
+                                {r.rail}
+                                {liq ? ` · ~$${liq.estRefillFeeUsdc.toFixed(3)}` : ""}
+                              </td>
                               <td>
                                 <CircleCheck />
-                                {isSelected ? "Selected" : r.status}
+                                {isSelected
+                                  ? "Selected"
+                                  : r.isFreeUpstream
+                                    ? "Free Upstream"
+                                    : isLow
+                                      ? "Low Balance"
+                                      : "Ready"}
                               </td>
                             </tr>
                           );
@@ -472,13 +525,22 @@ export default function Catalog() {
                       </button>
                     )}
                     <span>
-                      1K in + 1K out ≈{" "}
+                      {tokenScale === "1M" ? "1M in + 1M out ≈ " : "1K in + 1K out ≈ "}
                       {activeRoute
-                        ? activeRoute.estTotal1kIn1kOut.toFixed(6)
-                        : "0.000000"}{" "}
+                        ? tokenScale === "1M"
+                          ? (activeRoute.inputPerMillion + activeRoute.outputPerMillion).toFixed(2)
+                          : activeRoute.estTotal1kIn1kOut.toFixed(6)
+                        : "0.00"}{" "}
                       USDC
                       {model.openrouterBenchmark
-                        ? ` · OpenRouter ref: ${model.openrouterBenchmark.estTotal1kIn1kOut.toFixed(6)} USDC`
+                        ? ` · OpenRouter ref: ${
+                            tokenScale === "1M"
+                              ? (
+                                  model.openrouterBenchmark.inputPerMillion +
+                                  model.openrouterBenchmark.outputPerMillion
+                                ).toFixed(2)
+                              : model.openrouterBenchmark.estTotal1kIn1kOut.toFixed(6)
+                          } USDC`
                         : ""}
                     </span>
                   </footer>
