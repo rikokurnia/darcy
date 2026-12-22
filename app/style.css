@@ -628,6 +628,9 @@ pre button,
 .balances h2 {
   margin: 0.2em 0;
 }
+.balance-health { display: flex; flex-wrap: wrap; align-items: center; gap: 0.32rem 0.65rem; }
+.balance-health > span { color: #194931; background: #d5ecb8; padding: 0.12rem 0.5rem; border-radius: 1em; }
+.balance-health > .needs-refill { color: #604100; background: #ffeb9e; }
 progress {
   display: block;
   width: 100%;

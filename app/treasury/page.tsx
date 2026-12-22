@@ -2,6 +2,11 @@
 import { useState } from "react";
 import { CalendarDays, ArrowRight, Check, CircleAlert } from "lucide-react";
 import { Panel, Metrics, Select, Brand, providers, chains } from "../ui";
+const providerBalances = [
+  { amount: 248, threshold: 100 },
+  { amount: 132.5, threshold: 80 },
+  { amount: 84, threshold: 50 },
+];
 const transfers = [
   { days: 1, amount: "500", status: "Refilled", result: "Within limits" },
   { days: 5, amount: "120", status: "Confirmed", result: "Within limits" },
@@ -43,18 +48,27 @@ export default function Treasury() {
       <Panel tabs={["Overview", "Public Books"]} value={tab} change={set}>
         {!books && (
           <div className="balances">
-            {providers.map((name, i) => (
+            {providerBalances.map(({ amount, threshold }, i) => {
+              const name = providers[i];
+              const needsRefill = amount < threshold;
+              return (
               <div key={name}>
                 <Brand name={name} /> · <Brand name={chains[i]} />
-                <h2>{[248, 132.5, 84][i].toFixed(2)} USDC</h2>
+                <h2>{amount.toFixed(2)} USDC</h2>
                 <progress
                   aria-label={name + " balance"}
-                  value={[248, 132.5, 84][i]}
+                  value={amount}
                   max={350}
                 />
-                Refill below {[100, 80, 50][i]} USDC
+                <div className="balance-health">
+                  <span className={needsRefill ? "needs-refill" : ""}>
+                    {needsRefill ? "Below refill threshold" : "Healthy"}
+                  </span>
+                  <small>Refill below {threshold} USDC</small>
+                </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
         <div className={books ? "" : "split policy"}>
