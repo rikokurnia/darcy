@@ -11,6 +11,7 @@ interface VerifyData {
     vault: { id: string | null; explorerUrl: string | null };
     channel: { id: string | null; explorerUrl: string | null };
     policy: { id: string | null; explorerUrl: string | null };
+    gmp?: { id: string | null; explorerUrl: string | null };
   };
   externalProtocols: {
     cctpTokenMessengerMinter: string;
@@ -76,6 +77,15 @@ export default function VerifyPage() {
                     desc: "Enforces Daily Cap, Per-Tx Cap, Approved Destinations, Max Bridge Fee bps, and Min Reserve on-chain.",
                     c: data.contracts.policy,
                   },
+                  ...(data.contracts.gmp?.id
+                    ? [
+                        {
+                          title: "darcy-gmp (Atomic Axelar Dispatcher)",
+                          desc: "Calls Axelar GasService pay_gas and Gateway call_contract in the same Soroban TX.",
+                          c: data.contracts.gmp,
+                        },
+                      ]
+                    : []),
                 ].map((item) => (
                   <div className="verify-card" key={item.title}>
                     <h3>{item.title}</h3>
@@ -144,7 +154,16 @@ export default function VerifyPage() {
                               {r.sourceExplorerUrl && r.destExplorerUrl ? " · " : ""}
                               {r.destExplorerUrl && (
                                 <a className="tx-link" href={r.destExplorerUrl} target="_blank" rel="noreferrer">
-                                  Dest Proof <ExternalLink />
+                                  {r.destExplorerUrl.includes("solscan.io")
+                                    ? "Solscan"
+                                    : r.destExplorerUrl.includes("axelarscan.io")
+                                      ? "Axelarscan"
+                                      : r.destExplorerUrl.includes("arbiscan.io")
+                                        ? "Arbiscan"
+                                        : r.destExplorerUrl.includes("polygonscan.com")
+                                          ? "PolygonScan"
+                                          : "BaseScan"}{" "}
+                                  <ExternalLink />
                                 </a>
                               )}
                             </td>
