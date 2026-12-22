@@ -815,7 +815,7 @@ dialog [role="status"] {
   .wallet {
     font-size: clamp(10px, 2.75vw, 14px);
     padding: 0.55em 0.65em;
-    min-height: 32px;
+    min-height: 36px;
   }
   nav {
     padding: 3px;
