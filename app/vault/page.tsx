@@ -17,6 +17,7 @@ const receipts = [
     model: 0,
     provider: 0,
     cost: "0.0124",
+    yieldUsed: 0.01,
   },
   {
     client: "Personal script",
@@ -24,6 +25,7 @@ const receipts = [
     model: 1,
     provider: 1,
     cost: "0.0081",
+    yieldUsed: 0,
   },
   {
     client: "Research agent",
@@ -31,6 +33,7 @@ const receipts = [
     model: 0,
     provider: 2,
     cost: "0.0045",
+    yieldUsed: 0,
   },
 ];
 export default function Vault() {
@@ -118,14 +121,14 @@ export default function Vault() {
                     </thead>
                     <tbody>
                       {receipts.map(
-                        ({ client, type, model, provider, cost }, i) =>
+                        ({ client, type, model, provider, cost, yieldUsed }, i) =>
                           filter !== "All clients" && filter !== type ? null : (
                             <Fragment key={i}>
                               <tr
                                 className="receipt"
                                 onClick={() => expand(open === i ? -1 : i)}
                               >
-                                <td>{client}</td>
+                                <td>{client}<small className="client-type">{type === "Apps" ? "App" : "Agent"}</small></td>
                                 <td>
                                   <Brand name={models[model].brand} />
                                   {models[model].name}
@@ -141,6 +144,7 @@ export default function Vault() {
                                 <td>
                                   <button
                                     aria-expanded={open === i}
+                                    aria-controls={open === i ? `receipt-${i}` : undefined}
                                     aria-label={
                                       "Receipt for " +
                                       client +
@@ -153,15 +157,13 @@ export default function Vault() {
                                 </td>
                               </tr>
                               {open === i && (
-                                <tr>
+                                <tr id={`receipt-${i}`} className="receipt-detail">
                                   <td colSpan={6}>
-                                    {type === "Apps" ? "App" : "Agent"} · Yield
-                                    used {i === 0 ? "0.0100" : "0.0000"} USDC ·
-                                    Principal{" "}
-                                    {(
-                                      Number(cost) - (i === 0 ? 0.01 : 0)
-                                    ).toFixed(4)}{" "}
-                                    USDC · No refund due
+                                    <dl>
+                                      <div><dt>Yield applied</dt><dd>{yieldUsed.toFixed(4)} USDC</dd></div>
+                                      <div><dt>Principal charged</dt><dd>{(Number(cost) - yieldUsed).toFixed(4)} USDC</dd></div>
+                                      <div><dt>Refund</dt><dd>No refund due</dd></div>
+                                    </dl>
                                   </td>
                                 </tr>
                               )}
