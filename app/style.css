@@ -1341,3 +1341,116 @@ dialog .mono-logo {
     padding-top: 0.8rem;
   }
 }
+
+.wallet-slot {
+  justify-self: end;
+  min-width: 0;
+}
+.wallet-menu {
+  position: fixed;
+  inset: calc(var(--bar) - 4px) var(--pad) auto auto;
+  width: min(23rem, 92vw);
+  max-height: calc(100dvh - var(--bar) - 1rem);
+  margin: 0;
+  overflow: auto;
+  padding: 1rem;
+  border: 1px solid #b1c4b7;
+  border-radius: 1rem;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 0.7rem 2.4rem #001e2450;
+}
+.wallet-menu-header,
+.wallet-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+.wallet-menu-header small {
+  color: #38575b;
+  font-weight: 650;
+}
+.wallet-menu-header button {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+}
+.wallet-choices {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+}
+.wallet-choices button {
+  justify-content: flex-start;
+  gap: 0.7rem;
+  padding: 0.7rem;
+  border: 1px solid #93aaa4;
+  border-radius: 0.65rem;
+  text-align: left;
+}
+.wallet-choices button:last-child {
+  background: #eef8ca;
+}
+.wallet-choices small,
+.wallet-balance strong {
+  display: block;
+}
+.wallet-identity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.75rem;
+  margin: 0.75rem 0;
+  font-size: 0.9em;
+}
+.wallet-identity a,
+.wallet-link {
+  color: #005454;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.wallet-balance {
+  background: #e5eeea;
+  border-radius: 0.65rem;
+  padding: 0.7rem 0.8rem;
+  margin-bottom: 0.65rem;
+}
+.wallet-balance strong {
+  font-family: "Manrope Variable", sans-serif;
+  font-size: 1.3em;
+  font-variant-numeric: tabular-nums;
+}
+.wallet-claim {
+  width: 100%;
+}
+.wallet-note,
+.wallet-feedback,
+.wallet-reset {
+  font-size: 0.875em;
+  margin: 0.35rem 0;
+}
+.wallet-feedback:empty {
+  margin: 0;
+}
+.wallet-reset {
+  padding: 0.55rem;
+  background: #fff1c5;
+  border-radius: 0.5rem;
+}
+.wallet-reset p {
+  margin-top: 0;
+}
+.wallet-reset button + button {
+  margin-inline-start: 0.8em;
+}
+.wallet-actions {
+  justify-content: flex-start;
+  margin-top: 0.65rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid #c5d3ca;
+}
+.wallet-actions button {
+  min-height: 2rem;
+  padding: 0 0.4rem;
+  border-radius: 0.35rem;
+}

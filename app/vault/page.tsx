@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState, Fragment } from "react";
 import { ChevronDown, ExternalLink, RefreshCw } from "lucide-react";
 import { Panel, Metrics, Select, Brand, ModelLogo } from "../ui";
-import { useWallet } from "../wallet-context";
+import { useWallet } from "../../lib/wallet/context";
 import { resolveModelBrand } from "../../lib/model-logos";
 
 interface VaultSummary {
@@ -61,7 +61,7 @@ interface VaultSummary {
 }
 
 export default function Vault() {
-  const { wallet, mode, signXdr } = useWallet();
+  const { address: wallet, signTransaction, refreshBalance } = useWallet();
   const [summary, setSummary] = useState<VaultSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("Sessions");
@@ -96,11 +96,7 @@ export default function Vault() {
     explicitAmount?: number,
   ) {
     if (!wallet) {
-      setTxMessage("Connect Freighter wallet first.");
-      return;
-    }
-    if (mode !== "freighter") {
-      setTxMessage("Connect Freighter extension to sign live Stellar Testnet transactions.");
+      setTxMessage("Connect a Stellar Testnet wallet first.");
       return;
     }
     const amt = explicitAmount ?? Number(amount);
@@ -129,8 +125,8 @@ export default function Vault() {
       const prepData = await prepRes.json();
       if (!prepRes.ok) throw new Error(prepData.error || "Failed to prepare transaction");
 
-      setTxMessage("Waiting for Freighter signature…");
-      const signedXdr = await signXdr(prepData.xdr, prepData.networkPassphrase);
+      setTxMessage("Waiting for wallet signature…");
+      const signedXdr = await signTransaction(prepData.xdr);
 
       setTxMessage("Submitting to Stellar Testnet…");
       const subRes = await fetch("/api/vault/prepare-tx", {
@@ -151,6 +147,7 @@ export default function Vault() {
       setTxExplorerUrl(subData.explorerUrl || "");
       setAmount("");
       await loadSummary();
+      await refreshBalance();
     } catch (e: any) {
       setTxMessage(e?.message || "Vault transaction failed");
     } finally {
@@ -404,7 +401,7 @@ export default function Vault() {
                     <div>
                       <button
                         className="lime"
-                        disabled={txBusy || mode !== "freighter"}
+                        disabled={txBusy || !wallet}
                         onClick={() =>
                           executeVaultAction(tab === "Deposit" ? "deposit" : "withdraw")
                         }

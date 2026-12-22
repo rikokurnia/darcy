@@ -18,7 +18,7 @@ import {
   SUPPORTED_PROVIDERS,
   SUPPORTED_CHAINS,
 } from "../ui";
-import { useWallet } from "../wallet-context";
+import { useWallet } from "../../lib/wallet/context";
 import type { CatalogResponse, LiveModelEntry, LiveRoute } from "../../lib/providers";
 
 interface IssuedCredential {
@@ -35,7 +35,7 @@ interface IssuedCredential {
 }
 
 export default function Catalog() {
-  const { wallet } = useWallet();
+  const { address: wallet } = useWallet();
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

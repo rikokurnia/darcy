@@ -138,29 +138,25 @@ export function Networks() {
                 fill={paper}
               />
             </g>
-            <g
-              className="chosen"
-              data-default={i === 1}
-              style={{ animationDelay: [-9, 0, -3, -6][i] + "s" }}
-              fill="none"
-              stroke={green}
-            >
-              <path d={d} strokeWidth="20" opacity=".25" />
-              <path d={d} strokeWidth="9" />
-              <path
-                d={d}
-                stroke={paper}
-                strokeWidth="3"
-                strokeDasharray="8 5"
-                className="bits"
-              />
-              <circle cx={x} cy="173" r="5" fill={paper} strokeWidth="4" />
-              <g transform={"translate(" + (x + (i < 2 ? 6 : -6)) + " 214)"}>
-                <circle r="16" fill="#eaff7b" strokeWidth="4" />
-                <circle r="14" stroke={ink} strokeWidth="2" />
-                <path d="M-7 0 -2 5 8 -6" stroke={ink} strokeWidth="3" />
+            {i === 0 && (
+              <g fill="none" stroke={green}>
+                <path d={d} strokeWidth="20" opacity=".25" />
+                <path d={d} strokeWidth="9" />
+                <path
+                  d={d}
+                  stroke={paper}
+                  strokeWidth="3"
+                  strokeDasharray="8 5"
+                  className="bits"
+                />
+                <circle cx={x} cy="173" r="5" fill={paper} strokeWidth="4" />
+                <g transform={"translate(" + (x + (i < 2 ? 6 : -6)) + " 214)"}>
+                  <circle r="16" fill="#eaff7b" strokeWidth="4" />
+                  <circle r="14" stroke={ink} strokeWidth="2" />
+                  <path d="M-7 0 -2 5 8 -6" stroke={ink} strokeWidth="3" />
+                </g>
               </g>
-            </g>
+            )}
           </g>
         );
       })}

@@ -2,7 +2,7 @@ import "@fontsource-variable/inter/index.css";
 import "@fontsource-variable/manrope/index.css";
 import "./style.css";
 import Header from "./header";
-import { WalletProvider } from "./wallet-context";
+import { WalletProvider } from "../lib/wallet/context";
 
 export const metadata = { title: "Darcy | AI Inference on Stellar" };
 

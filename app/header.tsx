@@ -2,13 +2,13 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { X } from "lucide-react";
-import { useWallet } from "./wallet-context";
+import WalletMenu from "./wallet-menu";
 
 function Current() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = ref.current!.getContext("2d")!;
+    // React may remount this effect on the same canvas. Sample the mask in logical coordinates.
     ctx.resetTransform();
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const shape = new Path2D(
@@ -60,19 +60,7 @@ function Current() {
 
 export default function Header() {
   const path = usePathname();
-  const modal = useRef<HTMLDialogElement>(null);
-  const {
-    wallet,
-    mode,
-    busy,
-    message,
-    connectFreighter,
-    connectTestnetDemo,
-    disconnect,
-  } = useWallet();
-
   if (path === "/") return null;
-
   return (
     <header>
       <Current />
@@ -93,58 +81,7 @@ export default function Header() {
           </Link>
         ))}
       </nav>
-      <button
-        className="lime wallet"
-        onClick={() => modal.current?.showModal()}
-      >
-        {wallet
-          ? wallet.slice(0, 4) + "…" + wallet.slice(-4)
-          : "Connect Wallet"}
-      </button>
-      <dialog aria-label="Stellar wallet" ref={modal}>
-        <button
-          aria-label="Close"
-          className="close"
-          onClick={() => modal.current?.close()}
-        >
-          <X />
-        </button>
-        <h2>Stellar wallet</h2>
-        <p>
-          {wallet
-            ? `${wallet} (${mode === "freighter" ? "Freighter · Stellar Testnet" : "Read-only Testnet Demo Account"})`
-            : "Connect Freighter on Stellar Testnet (Protocol 30) to deposit Circle Testnet USDC, issue scoped API credentials, and sign vault transactions."}
-        </p>
-        <div className="dialog-actions">
-          <button
-            disabled={busy}
-            className="lime"
-            onClick={async () => {
-              if (wallet) {
-                disconnect();
-                modal.current?.close();
-              } else {
-                const ok = await connectFreighter();
-                if (ok) modal.current?.close();
-              }
-            }}
-          >
-            {wallet ? "Disconnect" : busy ? "Connecting…" : "Connect Freighter"}
-          </button>
-          {!wallet && process.env.NEXT_PUBLIC_DEMO_USER_STELLAR_ADDRESS && (
-            <button
-              className="outline-btn"
-              onClick={() => {
-                connectTestnetDemo();
-                modal.current?.close();
-              }}
-            >
-              Inspect Testnet Account
-            </button>
-          )}
-        </div>
-        <div role="status">{message}</div>
-      </dialog>
+      <WalletMenu />
     </header>
   );
 }
