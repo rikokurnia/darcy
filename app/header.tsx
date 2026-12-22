@@ -1,14 +1,14 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
+import { useWallet } from "./wallet-context";
 
 function Current() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = ref.current!.getContext("2d")!;
-    // React may remount this effect on the same canvas. Sample the mask in logical coordinates.
     ctx.resetTransform();
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const shape = new Path2D(
@@ -61,28 +61,18 @@ function Current() {
 export default function Header() {
   const path = usePathname();
   const modal = useRef<HTMLDialogElement>(null);
-  const [wallet, setWallet] = useState(""),
-    [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false);
-  async function connect() {
-    setBusy(true);
-    try {
-      const api = await import("@stellar/freighter-api");
-      if (!(await api.isConnected()).isConnected) {
-        setMessage("Freighter is unavailable in this browser.");
-        return;
-      }
-      const { address, error } = await api.requestAccess();
-      if (error || !address) throw Error();
-      setWallet(address);
-      modal.current?.close();
-    } catch {
-      setMessage("Wallet access was not granted.");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const {
+    wallet,
+    mode,
+    busy,
+    message,
+    connectFreighter,
+    connectTestnetDemo,
+    disconnect,
+  } = useWallet();
+
   if (path === "/") return null;
+
   return (
     <header>
       <Current />
@@ -105,10 +95,7 @@ export default function Header() {
       </nav>
       <button
         className="lime wallet"
-        onClick={() => {
-          setMessage("");
-          modal.current?.showModal();
-        }}
+        onClick={() => modal.current?.showModal()}
       >
         {wallet
           ? wallet.slice(0, 4) + "…" + wallet.slice(-4)
@@ -124,23 +111,38 @@ export default function Header() {
         </button>
         <h2>Stellar wallet</h2>
         <p>
-          {wallet ||
-            "Connect with Freighter to share your public address. Vault services are offline. All displayed data is illustrative."}
+          {wallet
+            ? `${wallet} (${mode === "freighter" ? "Freighter · Stellar Testnet" : "Read-only Testnet Demo Account"})`
+            : "Connect Freighter on Stellar Testnet (Protocol 30) to deposit Circle Testnet USDC, issue scoped API credentials, and sign vault transactions."}
         </p>
-        <button
-          disabled={busy}
-          className="lime"
-          onClick={
-            wallet
-              ? () => {
-                  setWallet("");
-                  modal.current?.close();
-                }
-              : connect
-          }
-        >
-          {wallet ? "Disconnect" : busy ? "Connecting…" : "Connect Freighter"}
-        </button>
+        <div className="dialog-actions">
+          <button
+            disabled={busy}
+            className="lime"
+            onClick={async () => {
+              if (wallet) {
+                disconnect();
+                modal.current?.close();
+              } else {
+                const ok = await connectFreighter();
+                if (ok) modal.current?.close();
+              }
+            }}
+          >
+            {wallet ? "Disconnect" : busy ? "Connecting…" : "Connect Freighter"}
+          </button>
+          {!wallet && process.env.NEXT_PUBLIC_DEMO_USER_STELLAR_ADDRESS && (
+            <button
+              className="outline-btn"
+              onClick={() => {
+                connectTestnetDemo();
+                modal.current?.close();
+              }}
+            >
+              Inspect Testnet Account
+            </button>
+          )}
+        </div>
         <div role="status">{message}</div>
       </dialog>
     </header>
