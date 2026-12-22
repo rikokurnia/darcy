@@ -383,8 +383,8 @@ aside h2 {
 }
 article {
   border: 1px solid #d2e3d9;
-  border-radius: 1.3rem;
-  padding: 1.25rem 1.45rem;
+  border-radius: 1rem;
+  padding: 1rem 1.125rem;
   min-width: 0;
 }
 .row,
@@ -434,7 +434,7 @@ table {
 th,
 td {
   border-bottom: 1px solid var(--line);
-  padding: 0.66em 0.68em;
+  padding: 0.55em 0.68em;
   font-weight: 500;
 }
 th {
