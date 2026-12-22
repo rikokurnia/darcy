@@ -8,6 +8,7 @@ import {
   TransactionBuilder,
   nativeToScVal,
   rpc,
+  scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
 import { voucherPayload } from "./voucher-payload";
@@ -72,6 +73,7 @@ export async function prepareMppChannel(
   const prepared = await server.prepareTransaction(tx);
   const hash = xdr.encodeBytes(prepared.hash(), "hex");
   let submitted = false;
+  let submitting: ReturnType<typeof confirm> | undefined;
 
   async function confirm() {
     if (!submitted)
@@ -86,8 +88,8 @@ export async function prepareMppChannel(
           : `Channel confirmation is pending (${hash}). Call confirm again before opening another channel.`,
       );
     }
-    const id = result.returnValue.bytes();
-    if (id.length !== 32)
+    const id: unknown = scValToNative(result.returnValue);
+    if (!(id instanceof Uint8Array) || id.length !== 32)
       throw new Error("Stellar returned an invalid channel ID.");
     const channelId = xdr.encodeBytes(id, "hex");
 
@@ -118,35 +120,42 @@ export async function prepareMppChannel(
     };
   }
 
+  async function submitOnce() {
+    if (submitted) return confirm();
+    const signedXdr = await wallet.signTransaction(prepared.toXDR());
+    const signed = TransactionBuilder.fromXDR(signedXdr, Networks.TESTNET);
+    if (
+      !(signed instanceof Transaction) ||
+      xdr.encodeBytes(signed.hash(), "hex") !== hash
+    ) {
+      throw new Error("The wallet returned a different channel transaction.");
+    }
+    // If a transport error obscures the response, confirm the original hash
+    // before trying to open another channel.
+    submitted = true;
+    let receipt: Awaited<ReturnType<typeof server.sendTransaction>>;
+    try {
+      receipt = await server.sendTransaction(signed);
+    } catch {
+      throw new Error(
+        `Channel submission could not be confirmed (${hash}). Call confirm before opening another channel.`,
+      );
+    }
+    if (receipt.status === "ERROR" || receipt.status === "TRY_AGAIN_LATER") {
+      submitted = false;
+      throw new Error(`Stellar declined the channel submission (${hash}).`);
+    }
+    return confirm();
+  }
+
   return {
     hash,
     confirm,
-    async submit() {
-      if (submitted) return confirm();
-      const signedXdr = await wallet.signTransaction(prepared.toXDR());
-      const signed = TransactionBuilder.fromXDR(signedXdr, Networks.TESTNET);
-      if (
-        !(signed instanceof Transaction) ||
-        xdr.encodeBytes(signed.hash(), "hex") !== hash
-      ) {
-        throw new Error("The wallet returned a different channel transaction.");
-      }
-      // If a transport error obscures the response, confirm the original hash
-      // before trying to open another channel.
-      submitted = true;
-      let receipt: Awaited<ReturnType<typeof server.sendTransaction>>;
-      try {
-        receipt = await server.sendTransaction(signed);
-      } catch {
-        throw new Error(
-          `Channel submission could not be confirmed (${hash}). Call confirm before opening another channel.`,
-        );
-      }
-      if (receipt.status === "ERROR" || receipt.status === "TRY_AGAIN_LATER") {
-        submitted = false;
-        throw new Error(`Stellar declined the channel submission (${hash}).`);
-      }
-      return confirm();
+    submit() {
+      submitting ??= submitOnce().finally(() => {
+        submitting = undefined;
+      });
+      return submitting;
     },
   };
 }
