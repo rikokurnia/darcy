@@ -122,20 +122,31 @@ export default function Vault() {
                     </thead>
                     <tbody>
                       {receipts.map(
-                        ({ client, type, model, provider, cost, yieldUsed }, i) =>
+                        (
+                          { client, type, model, provider, cost, yieldUsed },
+                          i,
+                        ) =>
                           filter !== "All clients" && filter !== type ? null : (
                             <Fragment key={i}>
                               <tr
                                 className="receipt"
                                 onClick={() => expand(open === i ? -1 : i)}
                               >
-                                <td>{client}<small className="client-type">{type === "Apps" ? "App" : "Agent"}</small></td>
+                                <td>
+                                  {client}
+                                  <small className="client-type">
+                                    {type === "Apps" ? "App" : "Agent"}
+                                  </small>
+                                </td>
                                 <td>
                                   <Brand name={models[model].brand} />
                                   {models[model].name}
                                 </td>
                                 <td>
-                                  <Route from={providers[provider]} to={chains[provider]} />
+                                  <Route
+                                    from={providers[provider]}
+                                    to={chains[provider]}
+                                  />
                                 </td>
                                 <td>{cost} USDC</td>
                                 <td>
@@ -144,7 +155,9 @@ export default function Vault() {
                                 <td>
                                   <button
                                     aria-expanded={open === i}
-                                    aria-controls={open === i ? `receipt-${i}` : undefined}
+                                    aria-controls={
+                                      open === i ? `receipt-${i}` : undefined
+                                    }
                                     aria-label={
                                       "Receipt for " +
                                       client +
@@ -157,12 +170,29 @@ export default function Vault() {
                                 </td>
                               </tr>
                               {open === i && (
-                                <tr id={`receipt-${i}`} className="receipt-detail">
+                                <tr
+                                  id={`receipt-${i}`}
+                                  className="receipt-detail"
+                                >
                                   <td colSpan={6}>
                                     <dl>
-                                      <div><dt>Yield applied</dt><dd>{yieldUsed.toFixed(4)} USDC</dd></div>
-                                      <div><dt>Principal charged</dt><dd>{(Number(cost) - yieldUsed).toFixed(4)} USDC</dd></div>
-                                      <div><dt>Refund</dt><dd>No refund due</dd></div>
+                                      <div>
+                                        <dt>Yield applied</dt>
+                                        <dd>{yieldUsed.toFixed(4)} USDC</dd>
+                                      </div>
+                                      <div>
+                                        <dt>Principal charged</dt>
+                                        <dd>
+                                          {(Number(cost) - yieldUsed).toFixed(
+                                            4,
+                                          )}{" "}
+                                          USDC
+                                        </dd>
+                                      </div>
+                                      <div>
+                                        <dt>Refund</dt>
+                                        <dd>No refund due</dd>
+                                      </div>
                                     </dl>
                                   </td>
                                 </tr>

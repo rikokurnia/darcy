@@ -58,9 +58,9 @@ export default function Catalog() {
       .filter((r) => matches(r.i)) ?? [];
   // Sample rates are cents per million tokens, with 1K tokens in each direction.
   const cheapest = routes.reduce(
-      (best, current) => (current.total < best.total ? current : best),
-      routes[0],
-    );
+    (best, current) => (current.total < best.total ? current : best),
+    routes[0],
+  );
   const active = routes.find((r) => r.i === route) ?? cheapest;
   const auto = active?.i !== route;
   const endpoint =
@@ -241,11 +241,19 @@ export default function Catalog() {
                               <td>{(r.output / 100).toFixed(2)}</td>
                               <td className="estimate">{r.total.toFixed(5)}</td>
                               <td className="route-status">
-                                {active === r && <span><CircleCheck /> Selected</span>}
-                                {r.total === cheapest.total && (
-                                  <span className="lowest-cost">Lowest cost</span>
+                                {active === r && (
+                                  <span>
+                                    <CircleCheck /> Selected
+                                  </span>
                                 )}
-                                {active !== r && r.total !== cheapest.total && "Ready"}
+                                {r.total === cheapest.total && (
+                                  <span className="lowest-cost">
+                                    Lowest cost
+                                  </span>
+                                )}
+                                {active !== r &&
+                                  r.total !== cheapest.total &&
+                                  "Ready"}
                               </td>
                             </tr>
                           ))}

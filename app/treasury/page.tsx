@@ -10,8 +10,20 @@ const providerBalances = [
 const spendingCaps = { daily: 5000, transfer: 1000 };
 const formatUsdc = (amount: number) => `${amount.toLocaleString("en-US")} USDC`;
 const transfers = [
-  { days: 1, amount: 500, chain: "Base", status: "Refilled", result: "Within limits" },
-  { days: 5, amount: 120, chain: "Solana", status: "Confirmed", result: "Within limits" },
+  {
+    days: 1,
+    amount: 500,
+    chain: "Base",
+    status: "Refilled",
+    result: "Within limits",
+  },
+  {
+    days: 5,
+    amount: 120,
+    chain: "Solana",
+    status: "Confirmed",
+    result: "Within limits",
+  },
   {
     days: 14,
     amount: 6500,
@@ -19,7 +31,13 @@ const transfers = [
     status: "Blocked",
     result: `Exceeds the ${formatUsdc(spendingCaps.transfer)} transfer cap and ${formatUsdc(spendingCaps.daily)} daily cap.`,
   },
-  { days: 46, amount: 320, chain: "Solana", status: "Confirmed", result: "Within limits" },
+  {
+    days: 46,
+    amount: 320,
+    chain: "Solana",
+    status: "Confirmed",
+    result: "Within limits",
+  },
 ];
 const periods = ["Last 7 days", "Last 30 days", "Last 90 days"];
 export default function Treasury() {
@@ -55,21 +73,21 @@ export default function Treasury() {
               const name = providers[i];
               const needsRefill = amount < threshold;
               return (
-              <div key={name}>
-                <Brand name={name} /> · <Brand name={chains[i]} />
-                <h2>{amount.toFixed(2)} USDC</h2>
-                <progress
-                  aria-label={name + " balance"}
-                  value={amount}
-                  max={350}
-                />
-                <div className="balance-health">
-                  <span className={needsRefill ? "needs-refill" : ""}>
-                    {needsRefill ? "Below refill threshold" : "Healthy"}
-                  </span>
-                  <small>Refill below {threshold} USDC</small>
+                <div key={name}>
+                  <Brand name={name} /> · <Brand name={chains[i]} />
+                  <h2>{amount.toFixed(2)} USDC</h2>
+                  <progress
+                    aria-label={name + " balance"}
+                    value={amount}
+                    max={350}
+                  />
+                  <div className="balance-health">
+                    <span className={needsRefill ? "needs-refill" : ""}>
+                      {needsRefill ? "Below refill threshold" : "Healthy"}
+                    </span>
+                    <small>Refill below {threshold} USDC</small>
+                  </div>
                 </div>
-              </div>
               );
             })}
           </div>

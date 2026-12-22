@@ -133,7 +133,13 @@ export function Brand({ name }: { name: string }) {
   );
 }
 export function Route({ from, to }: { from: string; to: string }) {
-  return <span className="route"><Brand name={from} /><ArrowRight aria-hidden /><Brand name={to} /></span>;
+  return (
+    <span className="route">
+      <Brand name={from} />
+      <ArrowRight aria-hidden />
+      <Brand name={to} />
+    </span>
+  );
 }
 export const models = [
   {
