@@ -1,65 +1,201 @@
 "use client";
-import { useState, Fragment } from "react";
-import { ChevronDown } from "lucide-react";
-import {
-  Panel,
-  Metrics,
-  Select,
-  Brand,
-  models,
-  providers,
-  chains,
-} from "../ui";
-const receipts = [
-  {
-    client: "Research agent",
-    type: "Agents",
-    model: 0,
-    provider: 0,
-    cost: "0.0124",
-  },
-  {
-    client: "Personal script",
-    type: "Apps",
-    model: 1,
-    provider: 1,
-    cost: "0.0081",
-  },
-  {
-    client: "Research agent",
-    type: "Agents",
-    model: 0,
-    provider: 2,
-    cost: "0.0045",
-  },
-];
+import { useCallback, useEffect, useState, Fragment } from "react";
+import { ChevronDown, ExternalLink, RefreshCw } from "lucide-react";
+import { Panel, Metrics, Select, Brand, ModelLogo } from "../ui";
+import { useWallet } from "../wallet-context";
+import { resolveModelBrand } from "../../lib/model-logos";
+
+interface VaultSummary {
+  connected: boolean;
+  walletAddress: string | null;
+  vaultContractId: string | null;
+  walletBalanceUsdc: number;
+  hasUsdcTrustline: boolean;
+  accountExists: boolean;
+  principalUsdc: number;
+  accruedYieldUsdc: number;
+  claimableRefundUsdc: number;
+  availableUsdc: number;
+  yieldUsedUsdc: number;
+  apyPercent: number;
+  protocolUserPool: {
+    totalPrincipal: number;
+    totalYieldAccrued: number;
+    totalYieldAvailable: number;
+  } | null;
+  receipts: Array<{
+    id: string;
+    sessionId: string;
+    clientLabel: string;
+    clientType: string;
+    modelId: string;
+    modelName: string;
+    modelFamily: string;
+    provider: string;
+    chain: string;
+    inputTokens: number;
+    outputTokens: number;
+    providerCostUsdc: string;
+    netRouteCostUsdc: string;
+    userYieldUsedUsdc: string;
+    principalUsedUsdc: string;
+    totalChargedUsdc: string;
+    refundUsdc: string;
+    refundStatus: string;
+    rhizoDeltaUsdc: string | null;
+    settleTxHash: string | null;
+    explorerUrl: string | null;
+    failoverFrom: string | null;
+    status: string;
+    createdAt: string;
+  }>;
+  events: Array<{
+    id: string;
+    eventType: string;
+    amountUsdc: string;
+    txHash: string | null;
+    explorerUrl: string | null;
+    status: string;
+    createdAt: string;
+  }>;
+}
+
 export default function Vault() {
-  const [tab, set] = useState("Sessions"),
-    [filter, change] = useState("All clients"),
-    [open, expand] = useState(-1);
+  const { wallet, mode, signXdr } = useWallet();
+  const [summary, setSummary] = useState<VaultSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState("Sessions");
+  const [filter, setFilter] = useState("All clients");
+  const [openIdx, setOpenIdx] = useState(-1);
+
+  const [amount, setAmount] = useState("");
+  const [txBusy, setTxBusy] = useState(false);
+  const [txMessage, setTxMessage] = useState("");
+  const [txExplorerUrl, setTxExplorerUrl] = useState("");
+
+  const loadSummary = useCallback(async () => {
+    setLoading(true);
+    try {
+      const q = wallet ? `?wallet=${encodeURIComponent(wallet)}` : "";
+      const res = await fetch(`/api/vault/summary${q}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("Failed to load vault state");
+      setSummary(await res.json());
+    } catch {
+      // handled in UI
+    } finally {
+      setLoading(false);
+    }
+  }, [wallet]);
+
+  useEffect(() => {
+    loadSummary();
+  }, [loadSummary]);
+
+  async function executeVaultAction(
+    action: "deposit" | "withdraw" | "withdraw_refund" | "redeposit_refund" | "trustline",
+    explicitAmount?: number,
+  ) {
+    if (!wallet) {
+      setTxMessage("Connect Freighter wallet first.");
+      return;
+    }
+    if (mode !== "freighter") {
+      setTxMessage("Connect Freighter extension to sign live Stellar Testnet transactions.");
+      return;
+    }
+    const amt = explicitAmount ?? Number(amount);
+    if (
+      action !== "trustline" &&
+      action !== "redeposit_refund" &&
+      (!Number.isFinite(amt) || amt <= 0)
+    ) {
+      setTxMessage("Enter a valid Circle Testnet USDC amount.");
+      return;
+    }
+
+    setTxBusy(true);
+    setTxMessage("Preparing Soroban transaction XDR…");
+    setTxExplorerUrl("");
+    try {
+      const prepRes = await fetch("/api/vault/prepare-tx", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          walletAddress: wallet,
+          action,
+          amountUsdc: amt > 0 ? amt : undefined,
+        }),
+      });
+      const prepData = await prepRes.json();
+      if (!prepRes.ok) throw new Error(prepData.error || "Failed to prepare transaction");
+
+      setTxMessage("Waiting for Freighter signature…");
+      const signedXdr = await signXdr(prepData.xdr, prepData.networkPassphrase);
+
+      setTxMessage("Submitting to Stellar Testnet…");
+      const subRes = await fetch("/api/vault/prepare-tx", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          walletAddress: wallet,
+          action: "submit",
+          signedXdr,
+          amountUsdc: amt > 0 ? amt : undefined,
+          eventType: action,
+        }),
+      });
+      const subData = await subRes.json();
+      if (!subRes.ok) throw new Error(subData.error || "Transaction submission failed");
+
+      setTxMessage(`Confirmed on Stellar Testnet (${subData.hash.slice(0, 10)}…)`);
+      setTxExplorerUrl(subData.explorerUrl || "");
+      setAmount("");
+      await loadSummary();
+    } catch (e: any) {
+      setTxMessage(e?.message || "Vault transaction failed");
+    } finally {
+      setTxBusy(false);
+    }
+  }
+
+  const principal = summary?.principalUsdc ?? 0;
+  const accruedYield = summary?.accruedYieldUsdc ?? 0;
+  const apy = summary?.apyPercent ?? 0;
+  const available = summary?.availableUsdc ?? 0;
+  const yieldUsed = summary?.yieldUsedUsdc ?? 0;
+  const claimableRefund = summary?.claimableRefundUsdc ?? 0;
+  const receipts = summary?.receipts ?? [];
+
   return (
     <main aria-label="Vault">
       <div className="hero vault">
         <Metrics
           items={[
-            ["Principal", "500.00 USDC"],
-            ["Accrued yield", "+1.46 USDC"],
-            ["Blend APY", "3.82%"],
-            ["Available", "501.46 USDC"],
+            ["Principal", wallet ? `${principal.toFixed(4)} USDC` : "Connect wallet"],
+            ["Accrued yield", wallet ? `+${accruedYield.toFixed(6)} USDC` : "—"],
+            ["Strategy APY", `${apy.toFixed(2)}%`],
+            ["Available", wallet ? `${available.toFixed(4)} USDC` : "—"],
           ]}
         />
-        <small>Sample balances and activity · Vault offline</small>
+        <small>
+          {wallet
+            ? `Stellar Testnet · Circle USDC wallet balance: ${(summary?.walletBalanceUsdc ?? 0).toFixed(4)} USDC`
+            : summary?.protocolUserPool
+              ? `Stellar Testnet · Protocol User Vault TVL: ${summary.protocolUserPool.totalPrincipal.toFixed(2)} Circle USDC · Connect Freighter to manage your position`
+              : "Stellar Testnet · Official Circle Testnet USDC Vault"}
+        </small>
       </div>
+
       <Panel
         tabs={["Deposit", "Withdraw", "Sessions"]}
-        change={set}
+        change={setTab}
         value={tab}
       >
         <div className="split sessions">
           <aside>
             <h2>Yield usage</h2>
-            <h1>0.01 USDC</h1>
-            <span>Applied to inference</span>
+            <h1>{yieldUsed.toFixed(6)} USDC</h1>
+            <span>Applied to inference (yield-first)</span>
             <svg className="chart" viewBox="0 0 240 86" aria-hidden>
               <defs>
                 <pattern
@@ -83,114 +219,239 @@ export default function Vault() {
               />
               <circle cx="234" cy="17" r="5" fill="#edff00" />
             </svg>
-            <span>Yield provider</span>
+            <span>Yield strategy</span>
             <h2>
               <Brand name="Blend" />
             </h2>
+            {claimableRefund > 0 && (
+              <div style={{ marginTop: "1rem", fontSize: "0.88em" }}>
+                <strong>Claimable refund: {claimableRefund.toFixed(6)} USDC</strong>
+                <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.5rem", flexWrap: "wrap" }}>
+                  <button
+                    className="lime"
+                    disabled={txBusy}
+                    onClick={() => executeVaultAction("redeposit_refund")}
+                  >
+                    Redeposit
+                  </button>
+                  <button
+                    className="outline-btn"
+                    disabled={txBusy}
+                    onClick={() => executeVaultAction("withdraw_refund", claimableRefund)}
+                  >
+                    Withdraw refund
+                  </button>
+                </div>
+              </div>
+            )}
           </aside>
+
           <article>
             {tab === "Sessions" ? (
               <>
                 <div className="row">
-                  <h2>Session receipts</h2>
+                  <h2>
+                    Session receipts{" "}
+                    <button
+                      aria-label="Refresh receipts"
+                      onClick={loadSummary}
+                      disabled={loading}
+                    >
+                      <RefreshCw />
+                    </button>
+                  </h2>
                   <Select
                     label="Client type"
                     options={["All clients", "Apps", "Agents"]}
                     value={filter}
-                    change={change}
+                    change={setFilter}
                   />
                 </div>
                 <div className="scroll">
-                  <table>
-                    <thead>
-                      <tr>
-                        {[
-                          "Client",
-                          "Model",
-                          "Route",
-                          "Charged",
-                          "Status",
-                          "",
-                        ].map((s) => (
-                          <th key={s}>{s}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {receipts.map(
-                        ({ client, type, model, provider, cost }, i) =>
-                          filter !== "All clients" && filter !== type ? null : (
-                            <Fragment key={i}>
+                  {receipts.length === 0 ? (
+                    <p style={{ padding: "1rem 0" }}>
+                      {loading
+                        ? "Loading live receipts from Neon Postgres…"
+                        : "No settled sessions yet for this wallet. Issue a scoped credential in Models → API Setup and call /v1/chat/completions."}
+                    </p>
+                  ) : (
+                    <table>
+                      <thead>
+                        <tr>
+                          {[
+                            "Client",
+                            "Model",
+                            "Route",
+                            "Charged",
+                            "Status",
+                            "",
+                          ].map((s) => (
+                            <th key={s}>{s}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {receipts.map((r, i) =>
+                          filter !== "All clients" && filter !== r.clientType ? null : (
+                            <Fragment key={r.id}>
                               <tr
                                 className="receipt"
-                                onClick={() => expand(open === i ? -1 : i)}
+                                onClick={() => setOpenIdx(openIdx === i ? -1 : i)}
                               >
-                                <td>{client}</td>
+                                <td>{r.clientLabel}</td>
                                 <td>
-                                  <Brand name={models[model].brand} />
-                                  {models[model].name}
+                                  <span className="brand">
+                                    <ModelLogo
+                                      src={resolveModelBrand(r.modelId, r.modelName).logo}
+                                      alt={r.modelFamily}
+                                    />
+                                    {r.modelName}
+                                  </span>
                                 </td>
                                 <td>
-                                  <Brand name={providers[provider]} /> ·{" "}
-                                  {chains[provider]}
+                                  <Brand name={r.provider} /> · <Brand name={r.chain} />
                                 </td>
-                                <td>{cost} USDC</td>
+                                <td>{Number(r.totalChargedUsdc).toFixed(6)} USDC</td>
                                 <td>
-                                  <span className="badge">Settled</span>
+                                  <span className="badge">{r.status}</span>
                                 </td>
                                 <td>
                                   <button
-                                    aria-expanded={open === i}
-                                    aria-label={
-                                      "Receipt for " +
-                                      client +
-                                      " via " +
-                                      providers[provider]
-                                    }
+                                    aria-expanded={openIdx === i}
+                                    aria-label={`Receipt details for ${r.clientLabel}`}
                                   >
                                     <ChevronDown />
                                   </button>
                                 </td>
                               </tr>
-                              {open === i && (
+                              {openIdx === i && (
                                 <tr>
-                                  <td colSpan={6}>
-                                    {type === "Apps" ? "App" : "Agent"} · Yield
-                                    used {i === 0 ? "0.0100" : "0.0000"} USDC ·
-                                    Principal{" "}
-                                    {(
-                                      Number(cost) - (i === 0 ? 0.01 : 0)
-                                    ).toFixed(4)}{" "}
-                                    USDC · No refund due
+                                  <td colSpan={6} style={{ whiteSpace: "normal", lineHeight: 1.6 }}>
+                                    <strong>{r.clientType === "Apps" ? "App" : "Agent"}</strong> ·{" "}
+                                    {r.inputTokens} in / {r.outputTokens} out tokens · Provider cost{" "}
+                                    {Number(r.providerCostUsdc).toFixed(6)} USDC · Net route fee{" "}
+                                    {Number(r.netRouteCostUsdc).toFixed(6)} USDC · Yield used{" "}
+                                    {Number(r.userYieldUsedUsdc).toFixed(6)} USDC · Principal{" "}
+                                    {Number(r.principalUsedUsdc).toFixed(6)} USDC · Refund{" "}
+                                    {Number(r.refundUsdc).toFixed(6)} USDC ({r.refundStatus})
+                                    {r.failoverFrom ? ` · Auto-failover from ${r.failoverFrom}` : ""}
+                                    {r.explorerUrl && (
+                                      <>
+                                        {" · "}
+                                        <a
+                                          className="tx-link"
+                                          href={r.explorerUrl}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                        >
+                                          Stellar Expert <ExternalLink />
+                                        </a>
+                                      </>
+                                    )}
                                   </td>
                                 </tr>
                               )}
                             </Fragment>
                           ),
-                      )}
-                    </tbody>
-                  </table>
+                        )}
+                      </tbody>
+                    </table>
+                  )}
                 </div>
               </>
             ) : (
               <div className="setup" key={tab}>
-                <h2>{tab} USDC</h2>
-                <label>
-                  Amount (USDC){" "}
-                  <input
-                    type="number"
-                    min="0.000001"
-                    step="0.000001"
-                    placeholder="0.00"
-                  />
-                </label>
-                <p>
-                  Wallet balance unavailable. Vault transactions require a
-                  connected wallet and an active vault service.
-                </p>
-                <button className="lime" disabled>
-                  {tab} USDC
-                </button>
+                <h2>{tab} Circle Testnet USDC</h2>
+                {!wallet ? (
+                  <p>
+                    Connect Freighter on Stellar Testnet to{" "}
+                    {tab.toLowerCase()} official Circle Testnet USDC in{" "}
+                    <code>darcy-vault</code>.
+                  </p>
+                ) : (
+                  <>
+                    <p>
+                      Wallet balance:{" "}
+                      <strong>{(summary?.walletBalanceUsdc ?? 0).toFixed(4)} USDC</strong> ·
+                      Vault principal:{" "}
+                      <strong>{principal.toFixed(4)} USDC</strong>
+                    </p>
+                    {!summary?.hasUsdcTrustline && tab === "Deposit" && (
+                      <div style={{ marginBottom: "0.8rem" }}>
+                        <p>
+                          Your Stellar Testnet account needs a Circle USDC trustline before depositing.
+                        </p>
+                        <button
+                          className="lime"
+                          disabled={txBusy}
+                          onClick={() => executeVaultAction("trustline")}
+                        >
+                          Enable Circle USDC Trustline
+                        </button>
+                      </div>
+                    )}
+                    <label>
+                      Amount (USDC){" "}
+                      <input
+                        type="number"
+                        min="0.000001"
+                        step="0.01"
+                        placeholder="0.00"
+                        value={amount}
+                        onChange={(e) => setAmount(e.target.value)}
+                      />
+                    </label>
+                    <div>
+                      <button
+                        className="lime"
+                        disabled={txBusy || mode !== "freighter"}
+                        onClick={() =>
+                          executeVaultAction(tab === "Deposit" ? "deposit" : "withdraw")
+                        }
+                      >
+                        {txBusy ? "Processing…" : `${tab} USDC`}
+                      </button>
+                    </div>
+                    {txMessage && (
+                      <p role="status">
+                        {txMessage}{" "}
+                        {txExplorerUrl && (
+                          <a
+                            className="tx-link"
+                            href={txExplorerUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            View on Stellar Expert <ExternalLink />
+                          </a>
+                        )}
+                      </p>
+                    )}
+                  </>
+                )}
+
+                {summary && summary.events.length > 0 && (
+                  <div style={{ marginTop: "1.25rem" }}>
+                    <h3>Recent on-chain vault transactions</h3>
+                    {summary.events.map((ev) => (
+                      <div className="cred-row" key={ev.id}>
+                        <span>
+                          {ev.eventType} · {Number(ev.amountUsdc).toFixed(4)} USDC ({ev.status})
+                        </span>
+                        {ev.explorerUrl && (
+                          <a
+                            className="tx-link"
+                            href={ev.explorerUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Explorer <ExternalLink />
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </article>
