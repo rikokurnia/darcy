@@ -7,6 +7,7 @@ import {
   Keypair,
   Networks,
   Operation,
+  StrKey,
   TransactionBuilder,
   nativeToScVal,
   scValToNative,
@@ -100,7 +101,8 @@ export function verifyVoucherEd25519(
     if (rawPub.length !== 32 || sig.length !== 64) return false;
     if (sig.every((b) => b === 0)) return false;
 
-    const kp = Keypair.fromRawEd25519PublicKey(rawPub);
+    const gAddress = StrKey.encodeEd25519PublicKey(rawPub);
+    const kp = Keypair.fromPublicKey(gAddress);
     const payload = buildVoucherPayload(channelIdHex, cumulativeSpentStroops, nonce, timestampSec);
     return kp.verify(payload, sig);
   } catch {

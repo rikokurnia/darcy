@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { desc, gte } from "drizzle-orm";
-import { getDb, treasuryRoutes } from "../../../db";
+import { getDb, treasuryRoutes } from "../../../../db";
 
 export const dynamic = "force-dynamic";
 

@@ -5,9 +5,9 @@ import { Transaction } from "@stellar/stellar-sdk";
 import {
   getRpcServer,
   prepareVaultTransactionXdr,
-} from "../../../lib/stellar";
-import { STELLAR_CONFIG, stellarTxUrl } from "../../../lib/config";
-import { getDb, vaultEvents } from "../../../db";
+} from "../../../../lib/stellar";
+import { STELLAR_CONFIG, stellarTxUrl } from "../../../../lib/config";
+import { getDb, vaultEvents } from "../../../../db";
 
 export const dynamic = "force-dynamic";
 

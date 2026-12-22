@@ -1,9 +1,9 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb, treasuryRoutes } from "../../../db";
-import { readOnChainPolicyState } from "../../../lib/stellar";
-import { CROSS_CHAIN_DESTINATIONS, stellarTxUrl, axelarscanUrl } from "../../../lib/config";
+import { getDb, treasuryRoutes } from "../../../../db";
+import { readOnChainPolicyState } from "../../../../lib/stellar";
+import { CROSS_CHAIN_DESTINATIONS, stellarTxUrl, axelarscanUrl } from "../../../../lib/config";
 
 export const dynamic = "force-dynamic";
 

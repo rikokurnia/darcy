@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
-import { getDb, receipts, vaultEvents } from "../../../db";
-import { getDeployedContracts, STELLAR_CONFIG } from "../../../lib/config";
+import { getDb, receipts, vaultEvents } from "../../../../db";
+import { getDeployedContracts, STELLAR_CONFIG } from "../../../../lib/config";
 import {
   getWalletCircleUsdcBalance,
   readOnChainVaultState,
-} from "../../../lib/stellar";
+} from "../../../../lib/stellar";
 
 export const dynamic = "force-dynamic";
 
