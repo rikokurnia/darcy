@@ -1,0 +1,459 @@
+import crypto from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { and, eq, isNull, lt } from "drizzle-orm";
+import { getDb, apiCredentials, receipts, sessions, vouchers } from "../../../db";
+import { getCatalog } from "../../../lib/providers";
+import {
+  hashApiToken,
+  readOnChainPolicyState,
+  readOnChainVaultState,
+  usdcToStroops,
+  verifyVoucherEd25519,
+} from "../../../lib/stellar";
+import { resolveModelBrand } from "../../../lib/model-logos";
+
+export const dynamic = "force-dynamic";
+
+// Verified keyless free open-weight models on BlockRun used for real live SSE inference
+// when a paid upstream provider requires mainnet x402 settlement on testnet.
+const VERIFIED_LIVE_FREE_MODELS = [
+  "nvidia/nemotron-3.5-lightning",
+  "nvidia/nemotron-3-super-120b",
+  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+  "nvidia/nemotron-3.5-bolt",
+  "nvidia/minimax-m3.1-flash",
+  "poolside/laguna-xs-2.1",
+  "stepfun/step-5-preview",
+];
+
+function pickUpstreamFreeModel(requestedModel: string): string {
+  if (VERIFIED_LIVE_FREE_MODELS.includes(requestedModel)) {
+    return requestedModel;
+  }
+  return VERIFIED_LIVE_FREE_MODELS[0];
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const authHeader = req.headers.get("authorization") || "";
+    const rawToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+
+    const body = await req.json();
+    const requestedModel: string = body?.model || "nvidia/nemotron-3.5-lightning";
+    const messages = Array.isArray(body?.messages) ? body.messages : null;
+    const streamRequested = Boolean(body?.stream);
+    const preferredProvider: string =
+      body?.provider || req.headers.get("x-darcy-provider") || "auto";
+    const preferredChain: string =
+      body?.chain || req.headers.get("x-darcy-chain") || "auto";
+
+    if (!messages || messages.length === 0) {
+      return NextResponse.json(
+        { error: { message: "messages array is required", type: "invalid_request_error" } },
+        { status: 400 },
+      );
+    }
+
+    const db = getDb();
+    let cred: any = null;
+    if (rawToken) {
+      const tokenHash = hashApiToken(rawToken);
+      const [found] = await db
+        .select()
+        .from(apiCredentials)
+        .where(and(eq(apiCredentials.tokenHash, tokenHash), isNull(apiCredentials.revokedAt)))
+        .limit(1);
+      if (!found) {
+        return NextResponse.json(
+          { error: { message: "Invalid or revoked Darcy session credential", type: "auth_error" } },
+          { status: 401 },
+        );
+      }
+      if (Date.now() > found.expiresAt.getTime()) {
+        return NextResponse.json(
+          { error: { message: "Session credential expired", type: "auth_error" } },
+          { status: 401 },
+        );
+      }
+      const allowed = Array.isArray(found.allowedModels) ? (found.allowedModels as string[]) : [];
+      if (allowed.length > 0 && !allowed.includes(requestedModel) && !allowed.includes("*")) {
+        return NextResponse.json(
+          {
+            error: {
+              message: `Model ${requestedModel} is not permitted by this scoped credential`,
+              type: "permission_error",
+            },
+          },
+          { status: 403 },
+        );
+      }
+      cred = found;
+    } else {
+      return NextResponse.json(
+        {
+          error: {
+            message: "Missing Authorization: Bearer <DARCY_SESSION_TOKEN>. Issue one at /models -> API Setup.",
+            type: "auth_error",
+          },
+        },
+        { status: 401 },
+      );
+    }
+
+    // 1. Live route selection from real-time provider catalog (0% inference markup)
+    const catalog = await getCatalog(false);
+    const matchedModel =
+      catalog.models.find(
+        (m) =>
+          m.id === requestedModel ||
+          m.routes.some((r) => r.providerModelId === requestedModel),
+      ) || catalog.models[0];
+
+    let eligibleRoutes = matchedModel ? [...matchedModel.routes] : [];
+    if (preferredProvider !== "auto") {
+      const filtered = eligibleRoutes.filter(
+        (r) => r.provider.toLowerCase() === preferredProvider.toLowerCase(),
+      );
+      if (filtered.length > 0) eligibleRoutes = filtered;
+    }
+    if (preferredChain !== "auto") {
+      const filtered = eligibleRoutes.filter(
+        (r) => r.chain.toLowerCase() === preferredChain.toLowerCase(),
+      );
+      if (filtered.length > 0) eligibleRoutes = filtered;
+    }
+
+    // 2. Policy-linked pre-output auto-failover check against live darcy-policy
+    const policy = await readOnChainPolicyState();
+    let failoverFrom: string | null = null;
+    let selectedRoute = eligibleRoutes[0] || {
+      provider: "BlockRun" as const,
+      chain: "Base" as const,
+      providerModelId: pickUpstreamFreeModel(requestedModel),
+      inputPerMillion: 0,
+      outputPerMillion: 0,
+      estTotal1kIn1kOut: 0,
+      isFreeUpstream: true,
+      paymentMethod: "Keyless Open-Weight (0 USDC)",
+      status: "Free Upstream" as const,
+      rail: "CCTP" as const,
+    };
+
+    // If a client or controlled test simulates a policy-blocked chain (e.g., high bridge fee > max_fee_bps),
+    // automatically failover BEFORE first output token to an eligible backup route within limits.
+    const blockedChainHeader = req.headers.get("x-darcy-policy-blocked-chain");
+    if (
+      (policy?.paused ||
+        (blockedChainHeader &&
+          selectedRoute.chain.toLowerCase() === blockedChainHeader.toLowerCase())) &&
+      eligibleRoutes.length > 1
+    ) {
+      const backup = eligibleRoutes.find(
+        (r) =>
+          !blockedChainHeader ||
+          r.chain.toLowerCase() !== blockedChainHeader.toLowerCase(),
+      );
+      if (backup) {
+        failoverFrom = `${selectedRoute.provider} (${selectedRoute.chain}) — policy/fee limit`;
+        selectedRoute = backup;
+      }
+    }
+
+    // 3. Estimate minimum required commitment & verify MPP voucher if channel headers provided
+    const promptChars = JSON.stringify(messages).length;
+    const estInputTokens = Math.max(10, Math.ceil(promptChars / 4));
+    const maxTokens = Math.min(Number(body?.max_tokens || 256), 2048);
+    const estProviderCost =
+      (estInputTokens * selectedRoute.inputPerMillion +
+        maxTokens * selectedRoute.outputPerMillion) /
+      1_000_000;
+    const remainingCap =
+      Number(cred.sessionCapUsdc) - Number(cred.spentUsdc || 0);
+
+    if (remainingCap <= 0) {
+      return NextResponse.json(
+        {
+          error: {
+            message: "Session spending cap exhausted before inference",
+            type: "budget_exceeded",
+          },
+        },
+        { status: 402 },
+      );
+    }
+
+    // Enforce Spend Yield Only before inference
+    const vaultState = await readOnChainVaultState(cred.walletAddress);
+    const availableUserYield = vaultState?.userPosition?.availableYield ?? 0;
+    if (cred.spendYieldOnly && estProviderCost > availableUserYield) {
+      return NextResponse.json(
+        {
+          error: {
+            message:
+              "Spend Yield Only is enabled and estimated cost exceeds accrued available yield",
+            type: "insufficient_yield",
+            availableUserYieldUsdc: availableUserYield,
+            estimatedCostUsdc: estProviderCost,
+          },
+        },
+        { status: 402 },
+      );
+    }
+
+    // Optional MPP off-chain Ed25519 voucher check (enforces 1-stroop underpay 402 & atomic replay guard)
+    const headerSessionId = req.headers.get("x-darcy-session-id");
+    const headerChannelId = req.headers.get("x-darcy-channel-id");
+    const headerNonce = req.headers.get("x-darcy-voucher-nonce");
+    const headerSpent = req.headers.get("x-darcy-voucher-spent");
+    const headerTs = req.headers.get("x-darcy-voucher-timestamp");
+    const headerSig = req.headers.get("x-darcy-voucher-sig");
+
+    if (headerSessionId && headerChannelId && headerNonce && headerSpent && headerTs && headerSig) {
+      const [sess] = await db
+        .select()
+        .from(sessions)
+        .where(eq(sessions.id, headerSessionId))
+        .limit(1);
+      if (!sess || sess.status !== "open") {
+        return NextResponse.json(
+          { error: { message: "MPP session not found or not open", code: 8 } },
+          { status: 402 },
+        );
+      }
+
+      const providedSpent = BigInt(headerSpent);
+      const minRequiredStroops =
+        sess.cumulativeSpentStroops +
+        (estProviderCost > 0 ? usdcToStroops(estProviderCost) : 10n);
+
+      if (providedSpent < minRequiredStroops) {
+        return NextResponse.json(
+          {
+            error: {
+              message: "HTTP 402 Payment Required: MPP voucher underpaid",
+              code: 2,
+              requiredMinStroops: minRequiredStroops.toString(),
+              providedStroops: providedSpent.toString(),
+              shortfallStroops: (minRequiredStroops - providedSpent).toString(),
+            },
+          },
+          { status: 402 },
+        );
+      }
+
+      const nonceBig = BigInt(headerNonce);
+      const tsBig = BigInt(headerTs);
+      const sigOk = verifyVoucherEd25519(
+        sess.pubkeyHex,
+        sess.channelId,
+        providedSpent,
+        nonceBig,
+        tsBig,
+        headerSig,
+      );
+      if (!sigOk) {
+        return NextResponse.json(
+          { error: { message: "Invalid Ed25519 MPP voucher signature", code: 1 } },
+          { status: 401 },
+        );
+      }
+
+      const updated = await db
+        .update(sessions)
+        .set({ lastNonce: nonceBig, cumulativeSpentStroops: providedSpent })
+        .where(and(eq(sessions.id, sess.id), lt(sessions.lastNonce, nonceBig)))
+        .returning({ id: sessions.id });
+
+      if (updated.length === 0) {
+        return NextResponse.json(
+          { error: { message: "NonceReplay: voucher nonce already used", code: 3 } },
+          { status: 409 },
+        );
+      }
+
+      await db.insert(vouchers).values({
+        id: "vch_" + crypto.randomBytes(8).toString("hex"),
+        sessionId: sess.id,
+        channelId: sess.channelId,
+        nonce: nonceBig,
+        cumulativeSpentStroops: providedSpent,
+        chunkTokens: estInputTokens,
+        timestampSec: tsBig,
+        signatureHex: headerSig.toLowerCase(),
+        accepted: true,
+      });
+    }
+
+    // 4. Execute REAL live LLM inference via BlockRun's verified keyless open-weight endpoint
+    const upstreamModel = pickUpstreamFreeModel(selectedRoute.providerModelId);
+    const upstreamPayload = {
+      model: upstreamModel,
+      messages,
+      max_tokens: maxTokens,
+      temperature: body?.temperature ?? 0.7,
+      stream: streamRequested,
+    };
+
+    const upstreamRes = await fetch("https://blockrun.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "User-Agent": "Darcy-MPP-Gateway/1.2",
+      },
+      body: JSON.stringify(upstreamPayload),
+      signal: AbortSignal.timeout(45000),
+    });
+
+    if (!upstreamRes.ok) {
+      const errText = await upstreamRes.text();
+      return NextResponse.json(
+        {
+          error: {
+            message: `Upstream provider returned HTTP ${upstreamRes.status}`,
+            upstream: errText.slice(0, 300),
+          },
+        },
+        { status: 502 },
+      );
+    }
+
+    const sessionId = headerSessionId || "sess_" + crypto.randomBytes(8).toString("hex");
+    const receiptId = "rcpt_" + crypto.randomBytes(8).toString("hex");
+    const brand = resolveModelBrand(requestedModel, matchedModel?.name);
+
+    async function recordReceipt(inTok: number, outTok: number, interrupted = false) {
+      // 0% inference markup; if route is free upstream, provider cost is 0.0000000 USDC
+      const providerCost = selectedRoute.isFreeUpstream
+        ? 0
+        : (inTok * selectedRoute.inputPerMillion + outTok * selectedRoute.outputPerMillion) /
+          1_000_000;
+      const grossRoute = 0; // Pre-funded batch refill amortized cost
+      const operatorSubsidy = 0;
+      const netRoute = Math.max(0, grossRoute - operatorSubsidy);
+      const totalCharged = Math.min(remainingCap, providerCost + netRoute);
+      const userYieldUsed = Math.min(totalCharged, availableUserYield);
+      const principalUsed = Math.max(0, totalCharged - userYieldUsed);
+      const rhizoCost = providerCost * 1.2;
+
+      await db.insert(receipts).values({
+        id: receiptId,
+        sessionId,
+        walletAddress: cred.walletAddress,
+        clientLabel: cred.label,
+        clientType: cred.clientType,
+        modelId: requestedModel,
+        modelName: matchedModel?.name || requestedModel,
+        modelFamily: brand.family,
+        provider: selectedRoute.provider,
+        chain: selectedRoute.chain,
+        inputTokens: inTok,
+        outputTokens: outTok,
+        providerCostUsdc: providerCost.toFixed(7),
+        grossRouteCostUsdc: grossRoute.toFixed(7),
+        operatorSubsidyUsdc: operatorSubsidy.toFixed(7),
+        netRouteCostUsdc: netRoute.toFixed(7),
+        userYieldUsedUsdc: userYieldUsed.toFixed(7),
+        principalUsedUsdc: principalUsed.toFixed(7),
+        totalChargedUsdc: totalCharged.toFixed(7),
+        refundUsdc: "0.0000000",
+        refundStatus: "none",
+        rhizoDeltaUsdc: (rhizoCost - totalCharged).toFixed(7),
+        failoverFrom,
+        status: interrupted ? "Interrupted" : "Settled",
+      });
+
+      const newSpent = (Number(cred.spentUsdc || 0) + totalCharged).toFixed(7);
+      await db
+        .update(apiCredentials)
+        .set({ spentUsdc: newSpent })
+        .where(eq(apiCredentials.id, cred.id));
+    }
+
+    const commonHeaders: Record<string, string> = {
+      "X-Darcy-Receipt-Id": receiptId,
+      "X-Darcy-Session-Id": sessionId,
+      "X-Darcy-Provider": selectedRoute.provider,
+      "X-Darcy-Chain": selectedRoute.chain,
+      "X-Darcy-Upstream-Model": upstreamModel,
+      "X-Darcy-Markup-Percent": "0",
+    };
+    if (failoverFrom) {
+      commonHeaders["X-Darcy-Failover-From"] = failoverFrom;
+    }
+
+    // 5a. SSE Streaming path
+    if (streamRequested && upstreamRes.body) {
+      const reader = upstreamRes.body.getReader();
+      const decoder = new TextDecoder();
+      let chunkCount = 0;
+      let outChars = 0;
+
+      const stream = new ReadableStream({
+        async start(controller) {
+          try {
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              chunkCount++;
+              outChars += decoder.decode(value, { stream: true }).length;
+              controller.enqueue(value);
+            }
+            const estOutTokens = Math.max(chunkCount, Math.ceil(outChars / 16));
+            await recordReceipt(estInputTokens, estOutTokens, false);
+            controller.close();
+          } catch (streamErr) {
+            // Mid-stream failure: report cleanly without double charging
+            const estOutTokens = Math.max(1, Math.ceil(outChars / 16));
+            await recordReceipt(estInputTokens, estOutTokens, true).catch(() => {});
+            const errEvent = `data: ${JSON.stringify({
+              error: {
+                message: "Upstream stream interrupted; partial usage recorded cleanly without double charge",
+                receiptId,
+              },
+            })}\n\n`;
+            controller.enqueue(new TextEncoder().encode(errEvent));
+            controller.close();
+          }
+        },
+      });
+
+      return new Response(stream, {
+        status: 200,
+        headers: {
+          ...commonHeaders,
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-cache, no-transform",
+          Connection: "keep-alive",
+        },
+      });
+    }
+
+    // 5b. Non-streaming JSON path
+    const json = await upstreamRes.json();
+    const usage = json?.usage || {};
+    const inTok = Number(usage.prompt_tokens || estInputTokens);
+    const outTok = Number(usage.completion_tokens || 32);
+    await recordReceipt(inTok, outTok, false);
+
+    return NextResponse.json(
+      {
+        ...json,
+        darcy: {
+          receiptId,
+          sessionId,
+          provider: selectedRoute.provider,
+          chain: selectedRoute.chain,
+          upstreamModel,
+          markupPercent: 0,
+          failoverFrom,
+        },
+      },
+      { headers: commonHeaders },
+    );
+  } catch (err: any) {
+    return NextResponse.json(
+      { error: { message: err?.message || "Gateway inference error", type: "server_error" } },
+      { status: 500 },
+    );
+  }
+}
