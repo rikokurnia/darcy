@@ -181,7 +181,7 @@ export default function Catalog() {
               {tab === "Routes" ? (
                 <>
                   <div className="row meta">
-                    <span>Sample rates　 |　 USDC per 1M tokens</span>
+                    <span>Sample rates in USDC per 1M tokens</span>
                     <Select
                       label="Sort by cost"
                       value={sort}
@@ -190,8 +190,11 @@ export default function Catalog() {
                       icon={<ArrowDownUp />}
                     />
                   </div>
+                  <p className="rate-assumption" id="rate-assumption">
+                    Estimates use 1,000 input and 1,000 output tokens.
+                  </p>
                   <div className="scroll">
-                    <table className="rates">
+                    <table className="rates" aria-describedby="rate-assumption">
                       <thead>
                         <tr>
                           {[
@@ -199,6 +202,7 @@ export default function Catalog() {
                             "Chain",
                             "Input",
                             "Output",
+                            "Est. USDC",
                             "Status",
                           ].map((s) => (
                             <th key={s}>{s}</th>
@@ -236,7 +240,8 @@ export default function Catalog() {
                               </td>
                               <td>{(r.input / 100).toFixed(2)}</td>
                               <td>{(r.output / 100).toFixed(2)}</td>
-                              <td>
+                              <td className="estimate">{r.total.toFixed(5)}</td>
+                              <td className="route-status">
                                 <CircleCheck />
                                 {active === r ? "Selected" : "Ready"}
                               </td>
@@ -253,7 +258,6 @@ export default function Catalog() {
                         Use auto routing
                       </button>
                     )}
-                    <span>1K in + 1K out ≈ {active.total.toFixed(5)} USDC</span>
                   </footer>
                 </>
               ) : (
