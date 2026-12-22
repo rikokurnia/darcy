@@ -84,7 +84,7 @@ if (mode === "all" || mode === "cctp") {
   if (policyId) {
     const authRes = await invoke(agKp, policyId, "authorize_rebalance", [
       new Address(agKp.publicKey()).toScVal(),
-      xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Cctp")]),
+      nativeToScVal(0, { type: "u32" }),
       nativeToScVal(6, { type: "u32" }),
       nativeToScVal(Buffer.from(evmRelayer, "utf8"), { type: "bytes" }),
       nativeToScVal(amountStroops, { type: "i128" }),

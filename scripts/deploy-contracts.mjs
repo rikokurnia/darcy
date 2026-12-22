@@ -176,8 +176,8 @@ for (const chainDomain of [6, 3, 7]) {
 }
 
 // Seed real Circle Testnet USDC into darcy-vault (UserPool: 15 USDC, OperatorPool: 15 USDC) + darcy-policy (15 USDC)
-const userPoolEnum = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("User")]);
-const opPoolEnum = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Operator")]);
+const userPoolEnum = nativeToScVal(0, { type: "u32" });
+const opPoolEnum = nativeToScVal(1, { type: "u32" });
 
 const depUser = await invoke(userKp, vaultId, "deposit", [
   new Address(userKp.publicKey()).toScVal(),
@@ -313,7 +313,7 @@ async function testOnChainRefusal(label, amountStroops, estFeeStroops, destAddrS
       contract.call(
         "authorize_rebalance",
         new Address(agKp.publicKey()).toScVal(),
-        xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Cctp")]),
+        nativeToScVal(0, { type: "u32" }),
         nativeToScVal(destDomain, { type: "u32" }),
         nativeToScVal(Buffer.from(destAddrStr, "utf8"), { type: "bytes" }),
         nativeToScVal(amountStroops, { type: "i128" }),

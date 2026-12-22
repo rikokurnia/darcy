@@ -174,10 +174,10 @@ export async function readOnChainVaultState(walletAddress?: string) {
 
   const [userPool, operatorPool, apyBps, userPos, userYield] = await Promise.all([
     simulateReadContract(vaultContractId, "get_pool_state", [
-      xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("User")]),
+      nativeToScVal(0, { type: "u32" }),
     ]),
     simulateReadContract(vaultContractId, "get_pool_state", [
-      xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Operator")]),
+      nativeToScVal(1, { type: "u32" }),
     ]),
     simulateReadContract<number>(vaultContractId, "get_apy_bps", []),
     walletAddress
@@ -279,7 +279,7 @@ export async function prepareVaultTransactionXdr(params: {
 
   const contract = new Contract(vaultContractId);
   const ownerVal = new Address(params.walletAddress).toScVal();
-  const userPoolVal = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("User")]);
+  const userPoolVal = nativeToScVal(0, { type: "u32" });
 
   let op: xdr.Operation;
   if (params.action === "deposit") {
