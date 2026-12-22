@@ -61,6 +61,15 @@ interface TreasuryResponse {
   fetchedAt: string;
 }
 
+function destExplorerLabel(rail: string, destChain: string, url: string) {
+  if (url.includes("axelarscan.io")) return "Axelarscan";
+  if (url.includes("solscan.io") || destChain === "Solana") return "Solscan";
+  if (url.includes("arbiscan.io") || destChain === "Arbitrum") return "Arbiscan";
+  if (url.includes("polygonscan.com") || destChain === "Polygon") return "PolygonScan";
+  if (url.includes("basescan.org") || destChain === "Base") return "BaseScan";
+  return rail === "Axelar GMP" ? "Axelarscan" : "Dest";
+}
+
 const periods = [
   { label: "Last 7 days", days: 7 },
   { label: "Last 30 days", days: 30 },
@@ -140,8 +149,8 @@ export default function Treasury() {
                 <h2>{b.balanceUsdc.toFixed(2)} USDC</h2>
                 <progress
                   aria-label={`${b.provider} on ${b.chain} balance`}
-                  value={Math.min(b.balanceUsdc, 50)}
-                  max={50}
+                  value={Math.min(b.balanceUsdc, 5)}
+                  max={5}
                 />
                 {b.testnetName} · Refill below {b.refillThresholdUsdc} USDC ({b.rail})
               </div>
@@ -291,7 +300,7 @@ export default function Treasury() {
                                   target="_blank"
                                   rel="noreferrer"
                                 >
-                                  Dest <ExternalLink />
+                                  {destExplorerLabel(r.rail, r.destChain, r.destExplorerUrl)} <ExternalLink />
                                 </a>
                               )}
                               {!r.sourceExplorerUrl && !r.destExplorerUrl && "On-chain refusal"}
