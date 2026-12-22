@@ -20,6 +20,7 @@ import {
 const demoKey = "darcy:wallet:demo-secret:testnet";
 const demoActive = "darcy:wallet:demo-active:testnet";
 const firstClaim = (address: string) => `darcy:wallet:first-claim:${address}`;
+type PrepareMppChannel = typeof import("./mpp").prepareMppChannel;
 type Snapshot = Awaited<ReturnType<typeof readWallet>>;
 
 type WalletContextValue = {
@@ -31,6 +32,9 @@ type WalletContextValue = {
   /** SEP-53 over encodeWalletAuthPayload(bytes). This is not a raw Ed25519 voucher signature. */
   signAuthPayload: WalletSession["signAuthPayload"];
   refreshBalance: () => Promise<void>;
+  prepareMppChannel: (
+    options: Parameters<PrepareMppChannel>[1],
+  ) => ReturnType<PrepareMppChannel>;
   connect: (mode: WalletSession["mode"]) => Promise<void>;
   claim: () => Promise<void>;
   disconnect: () => void;
@@ -218,6 +222,21 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         signTransaction: (transactionXdr) =>
           requireSession().signTransaction(transactionXdr),
         signAuthPayload: (bytes) => requireSession().signAuthPayload(bytes),
+        prepareMppChannel: async (options) => {
+          const active = requireSession();
+          const { prepareMppChannel } = await import("./mpp");
+          return prepareMppChannel(
+            {
+              address: active.address,
+              signTransaction: (xdr) => {
+                if (session.current !== active)
+                  throw new FundingError("The wallet session changed.");
+                return active.signTransaction(xdr);
+              },
+            },
+            options,
+          );
+        },
         refreshBalance,
         connect,
         claim: () => run(() => fund(requireSession())),

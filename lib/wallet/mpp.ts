@@ -1,6 +1,14 @@
 import {
-  Address, BASE_FEE, Contract, Keypair, Networks, Transaction,
-  TransactionBuilder, nativeToScVal, rpc, xdr,
+  Address,
+  BASE_FEE,
+  Contract,
+  Keypair,
+  Networks,
+  Transaction,
+  TransactionBuilder,
+  nativeToScVal,
+  rpc,
+  xdr,
 } from "@stellar/stellar-sdk";
 import { voucherPayload } from "./voucher-payload";
 
@@ -11,9 +19,16 @@ type ChannelOptions = {
   deadline: bigint;
 };
 
-type Voucher = { cumulativeSpentStroops: bigint; nonce: bigint; timestampSec: bigint };
+type Voucher = {
+  cumulativeSpentStroops: bigint;
+  nonce: bigint;
+  timestampSec: bigint;
+};
 
-type Wallet = { address: string; signTransaction(xdr: string): Promise<string> };
+type Wallet = {
+  address: string;
+  signTransaction(xdr: string): Promise<string>;
+};
 
 /**
  * The wallet authorizes a funded channel whose registered voucher public key is
@@ -21,9 +36,15 @@ type Wallet = { address: string; signTransaction(xdr: string): Promise<string> }
  * memory for the lifetime of this handle. Only public registration metadata
  * and signed vouchers should be sent to Darcy's API.
  */
-export async function prepareMppChannel(wallet: Wallet, options: ChannelOptions) {
+export async function prepareMppChannel(
+  wallet: Wallet,
+  options: ChannelOptions,
+) {
   const { channelContractId, recipient, depositStroops, deadline } = options;
-  if (depositStroops <= 0n || deadline <= BigInt(Math.floor(Date.now() / 1_000))) {
+  if (
+    depositStroops <= 0n ||
+    deadline <= BigInt(Math.floor(Date.now() / 1_000))
+  ) {
     throw new Error("A positive deposit and a future deadline are required.");
   }
   const delegate = Keypair.random();
@@ -32,15 +53,20 @@ export async function prepareMppChannel(wallet: Wallet, options: ChannelOptions)
   const contract = new Contract(channelContractId);
   const server = new rpc.Server("https://soroban-testnet.stellar.org");
   const source = await server.getAccount(wallet.address);
-  const tx = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
-    .addOperation(contract.call(
-      "open",
-      Address.fromString(wallet.address).toScVal(),
-      Address.fromString(recipient).toScVal(),
-      xdr.ScVal.scvBytes(rawPublicKey),
-      nativeToScVal(depositStroops, { type: "i128" }),
-      nativeToScVal(deadline, { type: "u64" }),
-    ))
+  const tx = new TransactionBuilder(source, {
+    fee: BASE_FEE,
+    networkPassphrase: Networks.TESTNET,
+  })
+    .addOperation(
+      contract.call(
+        "open",
+        Address.fromString(wallet.address).toScVal(),
+        Address.fromString(recipient).toScVal(),
+        xdr.ScVal.scvBytes(rawPublicKey),
+        nativeToScVal(depositStroops, { type: "i128" }),
+        nativeToScVal(deadline, { type: "u64" }),
+      ),
+    )
     .setTimeout(120)
     .build();
   const prepared = await server.prepareTransaction(tx);
@@ -48,15 +74,21 @@ export async function prepareMppChannel(wallet: Wallet, options: ChannelOptions)
   let submitted = false;
 
   async function confirm() {
-    if (!submitted) throw new Error("Submit the signed channel transaction before confirming it.");
+    if (!submitted)
+      throw new Error(
+        "Submit the signed channel transaction before confirming it.",
+      );
     const result = await server.pollTransaction(hash);
     if (result.status !== "SUCCESS" || !result.returnValue) {
-      throw new Error(result.status === "FAILED"
-        ? `Stellar rejected the channel transaction (${hash}).`
-        : `Channel confirmation is pending (${hash}). Call confirm again before opening another channel.`);
+      throw new Error(
+        result.status === "FAILED"
+          ? `Stellar rejected the channel transaction (${hash}).`
+          : `Channel confirmation is pending (${hash}). Call confirm again before opening another channel.`,
+      );
     }
     const id = result.returnValue.bytes();
-    if (id.length !== 32) throw new Error("Stellar returned an invalid channel ID.");
+    if (id.length !== 32)
+      throw new Error("Stellar returned an invalid channel ID.");
     const channelId = xdr.encodeBytes(id, "hex");
 
     return {
@@ -67,10 +99,20 @@ export async function prepareMppChannel(wallet: Wallet, options: ChannelOptions)
       depositStroops,
       deadline,
       signVoucher({ cumulativeSpentStroops, nonce, timestampSec }: Voucher) {
-        if (cumulativeSpentStroops > depositStroops || timestampSec > deadline) {
-          throw new Error("The voucher exceeds the authorized deposit or deadline.");
+        if (
+          cumulativeSpentStroops > depositStroops ||
+          timestampSec > deadline
+        ) {
+          throw new Error(
+            "The voucher exceeds the authorized deposit or deadline.",
+          );
         }
-        const payload = voucherPayload(channelId, cumulativeSpentStroops, nonce, timestampSec);
+        const payload = voucherPayload(
+          channelId,
+          cumulativeSpentStroops,
+          nonce,
+          timestampSec,
+        );
         return xdr.encodeBytes(delegate.sign(payload), "hex");
       },
     };
@@ -83,7 +125,10 @@ export async function prepareMppChannel(wallet: Wallet, options: ChannelOptions)
       if (submitted) return confirm();
       const signedXdr = await wallet.signTransaction(prepared.toXDR());
       const signed = TransactionBuilder.fromXDR(signedXdr, Networks.TESTNET);
-      if (!(signed instanceof Transaction) || xdr.encodeBytes(signed.hash(), "hex") !== hash) {
+      if (
+        !(signed instanceof Transaction) ||
+        xdr.encodeBytes(signed.hash(), "hex") !== hash
+      ) {
         throw new Error("The wallet returned a different channel transaction.");
       }
       // If a transport error obscures the response, confirm the original hash
@@ -93,7 +138,9 @@ export async function prepareMppChannel(wallet: Wallet, options: ChannelOptions)
       try {
         receipt = await server.sendTransaction(signed);
       } catch {
-        throw new Error(`Channel submission could not be confirmed (${hash}). Call confirm before opening another channel.`);
+        throw new Error(
+          `Channel submission could not be confirmed (${hash}). Call confirm before opening another channel.`,
+        );
       }
       if (receipt.status === "ERROR" || receipt.status === "TRY_AGAIN_LATER") {
         submitted = false;

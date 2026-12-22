@@ -11,11 +11,17 @@ export function voucherPayload(
   timestamp: bigint,
 ) {
   const id = channelIdHex.replace(/^0x/, "");
-  if (!/^[a-f\d]{64}$/i.test(id)) throw new Error("Invalid voucher channel ID.");
+  if (!/^[a-f\d]{64}$/i.test(id))
+    throw new Error("Invalid voucher channel ID.");
   if (cumulativeSpent < 0n || cumulativeSpent >= positiveI128Limit) {
     throw new Error("Invalid cumulative voucher amount.");
   }
-  if (nonce < 0n || nonce >= unsigned64Limit || timestamp < 0n || timestamp >= unsigned64Limit) {
+  if (
+    nonce < 0n ||
+    nonce >= unsigned64Limit ||
+    timestamp < 0n ||
+    timestamp >= unsigned64Limit
+  ) {
     throw new Error("Invalid voucher nonce or timestamp.");
   }
   const payload = new Uint8Array(76);

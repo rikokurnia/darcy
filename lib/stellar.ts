@@ -15,6 +15,7 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import { STELLAR_CONFIG, getDeployedContracts } from "./config";
+import { voucherPayload } from "./wallet/voucher-payload";
 
 const STROOPS_PER_USDC = 10_000_000n;
 
@@ -47,27 +48,7 @@ export function buildVoucherPayload(
   nonce: bigint,
   timestampSec: bigint,
 ): Buffer {
-  const prefix = Buffer.from("DARCY_MPP_V1", "ascii");
-  const chBuf = Buffer.from(channelIdHex.replace(/^0x/, ""), "hex");
-  if (chBuf.length !== 32) {
-    throw new Error("channelId must be 32 bytes (64 hex chars)");
-  }
-
-  // Signed 128-bit big-endian (two's complement, non-negative here)
-  const spentBuf = Buffer.alloc(16);
-  let v = cumulativeSpentStroops;
-  for (let i = 15; i >= 0; i--) {
-    spentBuf[i] = Number(v & 0xffn);
-    v >>= 8n;
-  }
-
-  const nonceBuf = Buffer.alloc(8);
-  nonceBuf.writeBigUInt64BE(nonce);
-
-  const tsBuf = Buffer.alloc(8);
-  tsBuf.writeBigUInt64BE(timestampSec);
-
-  return Buffer.concat([prefix, chBuf, spentBuf, nonceBuf, tsBuf]);
+  return Buffer.from(voucherPayload(channelIdHex, cumulativeSpentStroops, nonce, timestampSec));
 }
 
 export function signVoucherEd25519(
