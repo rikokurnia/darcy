@@ -67,8 +67,8 @@ export function Chip() {
   );
 }
 
-const networks = ["Base", "Solana", "Arbitrum", "Akash"];
-const marks = ["", "SOL", "arbitrum-one", "akash"];
+const networks = ["Base", "Solana", "Arbitrum", "Polygon"];
+const marks = ["", "SOL", "arbitrum-one", "polygon"];
 const ends = [401, 481, 533, 618];
 export function Networks() {
   return (

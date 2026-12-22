@@ -136,7 +136,7 @@ export function HeroArt() {
       viewBox="-20 0 840 824"
       className="diagram machine"
       role="img"
-      aria-label="The model router compares Base, Solana, Arbitrum and Akash. In this example, two cents of Stellar vault yield reduce the cost of one million tokens from ten cents to eight."
+      aria-label="The model router compares Base, Solana, Arbitrum and Polygon. In this example, two cents of Stellar vault yield reduce the cost of one million tokens from ten cents to eight."
     >
       <defs>
         <pattern
