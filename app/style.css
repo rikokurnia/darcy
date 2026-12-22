@@ -12,7 +12,7 @@
   --top: clamp(178px, 15vw, 242px);
   --radius: clamp(28px, 3vw, 52px);
   font:
-    clamp(15px, 1.2vw, 20px)/1.4 "Inter Variable",
+    0.9375rem/1.45 "Inter Variable",
     sans-serif;
   letter-spacing: -0.025em;
   color: var(--ink);
