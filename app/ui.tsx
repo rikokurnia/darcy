@@ -1,5 +1,7 @@
 import { ChevronDown, Copy, Check } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { CHAIN_LOGOS, PROVIDER_LOGOS } from "../lib/model-logos";
+
 export function Panel({
   tabs,
   value,
@@ -30,6 +32,7 @@ export function Panel({
     </section>
   );
 }
+
 export function Select({
   value,
   options,
@@ -59,6 +62,7 @@ export function Select({
     </div>
   );
 }
+
 export function Metrics({ items }: { items: string[][] }) {
   return (
     <div className="metrics">
@@ -71,6 +75,7 @@ export function Metrics({ items }: { items: string[][] }) {
     </div>
   );
 }
+
 export function CopyButton({ text }: { text: string }) {
   const [state, set] = useState("");
   return (
@@ -92,64 +97,93 @@ export function CopyButton({ text }: { text: string }) {
     </button>
   );
 }
-export const providers = ["BlockRun", "Venice AI", "LibertAI"],
-  chains = ["Base", "Solana", "Base"];
-export function Brand({ name }: { name: string }) {
-  const src: Record<string, string> = {
-    Llama: "meta-color",
-    Google: "google-color",
-    GPT: "openai",
-  };
+
+export const SUPPORTED_PROVIDERS = ["BlockRun", "Venice AI", "LibertAI"] as const;
+export const SUPPORTED_CHAINS = ["Base", "Solana", "Arbitrum", "Polygon"] as const;
+
+const MONOCHROME_LOGOS = new Set([
+  "/models/openai.svg",
+  "/models/anthropic.svg",
+  "/models/grok.svg",
+  "/models/xai.svg",
+  "/models/moonshot.svg",
+  "/models/zai.svg",
+  "/models/ibm.svg",
+  "/models/elevenlabs.svg",
+  "/models/liquid.svg",
+  "/models/nousresearch.svg",
+  "/models/inception.svg",
+  "/models/openrouter.svg",
+]);
+
+export function ModelLogo({
+  src,
+  alt = "",
+  className = "",
+}: {
+  src: string;
+  alt?: string;
+  className?: string;
+}) {
+  const mono = MONOCHROME_LOGOS.has(src);
+  return (
+    <img
+      src={src}
+      alt={alt}
+      className={`model-logo ${mono ? "mono-logo" : ""} ${className}`.trim()}
+      loading="lazy"
+    />
+  );
+}
+
+export function Brand({
+  name,
+  logoSrc,
+  hideLabel = false,
+}: {
+  name: string;
+  logoSrc?: string;
+  hideLabel?: boolean;
+}) {
+  if (logoSrc) {
+    return (
+      <span className="brand">
+        <ModelLogo src={logoSrc} alt="" />
+        {!hideLabel && name}
+      </span>
+    );
+  }
+
+  const imgSrc = PROVIDER_LOGOS[name] || CHAIN_LOGOS[name];
+  if (imgSrc) {
+    return (
+      <span className="brand">
+        <img
+          alt=""
+          className={`brand-img ${name === "Stellar" ? "mono-logo" : ""}`}
+          src={imgSrc}
+        />
+        {!hideLabel && name}
+      </span>
+    );
+  }
+
   return (
     <span className="brand">
-      {src[name] ? (
-        <img alt="" className={name} src={"/" + src[name] + ".svg"} />
-      ) : (
-        <i aria-hidden className={name.split(" ")[0]}>
-          {
-            (
-              {
-                BlockRun: "▞",
-                "Venice AI": "V",
-                LibertAI: "Λ",
-                Stellar: "⊘",
-                Blend: "≡",
-              } as Record<string, string>
-            )[name]
-          }
-        </i>
-      )}
-      {!src[name] && name}
+      <i aria-hidden className={name.split(" ")[0]}>
+        {
+          (
+            {
+              BlockRun: "▞",
+              "Venice AI": "V",
+              LibertAI: "Λ",
+              Stellar: "⊘",
+              Blend: "≡",
+            } as Record<string, string>
+          )[name]
+        }
+      </i>
+      {!hideLabel && name}
     </span>
   );
 }
-export const models = [
-  {
-    name: "Llama 3.3 70B",
-    id: "meta-llama/llama-3.3-70b-instruct",
-    brand: "Llama",
-    context: "128K",
-    rates: [
-      [40, 60],
-      [45, 65],
-      [50, 70],
-    ],
-  },
-  {
-    name: "GPT-4o mini",
-    id: "openai/gpt-4o-mini",
-    brand: "GPT",
-    context: "128K",
-    rates: [
-      [15, 60],
-      [18, 65],
-    ],
-  },
-  {
-    name: "Gemini 2.5 Flash",
-    id: "google/gemini-2.5-flash",
-    brand: "Google",
-    context: "1M",
-    rates: [[30, 250]],
-  },
-];
