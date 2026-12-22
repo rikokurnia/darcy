@@ -87,6 +87,7 @@ export default function Header() {
     <header>
       <Current />
       <Link className="word" href="/">
+        <img src="/marks/darcy.webp" alt="" width={240} height={198} />
         Darcy
       </Link>
       <nav>

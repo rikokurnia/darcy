@@ -114,8 +114,16 @@ canvas {
   pointer-events: none;
 }
 .word {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24em;
   font-size: 1.875rem;
   justify-self: start;
+}
+.word img {
+  width: 0.94em;
+  height: auto;
+  flex: none;
 }
 .wallet {
   justify-self: end;
