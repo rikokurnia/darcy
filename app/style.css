@@ -11,7 +11,7 @@
   --pad: max(clamp(22px, 3.6vw, 56px), calc((100% - var(--content-width)) / 2));
   --bar: 68px;
   --top: clamp(150px, 12vw, 182px);
-  --radius: clamp(28px, 3vw, 52px);
+  --radius: clamp(24px, 2.4vw, 36px);
   font:
     0.9375rem/1.45 "Inter Variable",
     sans-serif;
@@ -229,7 +229,7 @@ option {
     radial-gradient(ellipse at 20% 80%, #00474a, transparent 52%), var(--sea);
   border-radius: var(--radius) var(--radius) 0 0;
   min-height: calc(100vh - var(--top) - var(--bar));
-  padding: 3.6rem 2.5vw 2rem;
+  padding: 3rem clamp(20px, 3.6vw, 56px) 2rem;
 }
 .switch {
   position: absolute;
