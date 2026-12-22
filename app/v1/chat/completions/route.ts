@@ -154,7 +154,7 @@ export async function POST(req: NextRequest) {
           r.chain.toLowerCase() !== blockedChainHeader.toLowerCase(),
       );
       if (backup) {
-        failoverFrom = `${selectedRoute.provider} (${selectedRoute.chain}) — policy/fee limit`;
+        failoverFrom = `${selectedRoute.provider} (${selectedRoute.chain}) - policy/fee limit`;
         selectedRoute = backup;
       }
     }
