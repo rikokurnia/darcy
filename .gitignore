@@ -6,4 +6,5 @@ next-env.d.ts
 .vercel/
 contracts/target/
 *.wasm
+.cctp-pending.json
 
