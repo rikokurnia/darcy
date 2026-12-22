@@ -36,7 +36,7 @@ html:has(.darcy){scroll-behavior:smooth}
 .pitch h1 span{color:var(--mint);font-size:1.065em}
 .pitch p,.partner-copy p{font-size:clamp(17px,1.79vw,26px);margin-top:1.22em;max-width:20.7em;letter-spacing:-.033em;line-height:1.3}
 .actions{display:flex;gap:1vw;font-size:clamp(16px,1.55vw,23px);margin-top:1.85em}
-.darcy .diagram{display:block;fill:#03292c;font:700 1em "Courier New",monospace;text-anchor:middle;letter-spacing:-.035em;overflow:visible;height:auto}
+.darcy .diagram{display:block;fill:#03292c;font:700 1em Consolas,monospace;text-anchor:middle;letter-spacing:-.035em;overflow:visible;height:auto}
 .darcy .machine{width:54%;margin-right:3%;margin-left:-5%}
 .darcy .stream{width:100%;pointer-events:none;text-anchor:start}
 .ripple{margin:-4% auto -1.5%}
@@ -52,7 +52,7 @@ html:has(.darcy){scroll-behavior:smooth}
 .milestone span{position:absolute;right:calc(100% + .65em);font-family:monospace;color:#5ab500}
 .milestone p{font-size:.78em;margin-top:.48em;max-width:12.5em}
 .partners{padding-bottom:1.5%}
-.partners .diagram{width:65%}
+.partners .diagram{width:62%;margin-left:-4%}
 .partner-copy{position:relative;z-index:1;flex:none;width:41%}
 .partner-copy h2{font-size:min(4vw,61px)}
 .partner-copy p{max-width:17em;margin: .85em 0 1.1em}
@@ -99,14 +99,15 @@ html:has(.darcy){scroll-behavior:smooth}
 .total{animation:illuminate 1.8s .6s infinite}
 @keyframes float-step{50%{transform:translateY(-5px)}}
 .hovering{animation:float-step 4s ease-in-out infinite}
-.prompt{animation:illuminate 1s steps(2) infinite}
+@keyframes blink-step{50%{opacity:.18}}
+.prompt{animation:blink-step 1.5s steps(2) infinite}
 @supports (animation-timeline:view()){
  .milestone,.partner-copy{animation:arrive linear both;animation-timeline:view();animation-range:entry 0% entry 45%}
- @keyframes arrive{from{opacity:.25;translate:0 25px}to{opacity:1;translate:0 0}}
+ @keyframes arrive{from{opacity:.92;translate:0 15px}to{opacity:1;translate:0 0}}
 }
 @media(prefers-reduced-motion:reduce){
  html:has(.darcy){scroll-behavior:auto}
  .darcy *{animation:none!important;transition:none!important}
  .chosen{opacity:0}
- .chosen[style*="0s"]{opacity:1}
+ .chosen[data-default=true]{opacity:1}
 }

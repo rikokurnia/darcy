@@ -41,7 +41,7 @@ export function Networks(){
  <circle cx={x} cy="173" r="5" strokeWidth="3" fill={paper}/>
  <circle cx={end} cy={[299,290,280,303][i]} r="4" strokeWidth="2" fill={paper}/>
  </g>
- <g className="chosen" style={{animationDelay:[-9,0,-3,-6][i]+"s"}} fill="none" stroke={green}>
+ <g className="chosen" data-default={i===1} style={{animationDelay:[-9,0,-3,-6][i]+"s"}} fill="none" stroke={green}>
  <path d={d} strokeWidth="20" opacity=".25"/>
  <path d={d} strokeWidth="9"/>
  <path d={d} stroke={paper} strokeWidth="3" strokeDasharray="8 5" className="bits"/>

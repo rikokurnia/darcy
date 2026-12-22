@@ -42,9 +42,9 @@ function Receipt(){
  <path d="M399 565H696" stroke={ink} strokeWidth="2" strokeDasharray="6 4"/>
  <path d="M405 672H721" stroke={ink} strokeWidth="3"/>
  <rect x="404" y="692" width="321" height="44" rx="6" fill="url(#type-lime)" className="total"/>
- {["Token cost","Yield applied","You pay"].map((label,i)=><g key={label} fontSize={i===2?34:26} transform={"translate(0 "+[605,649,724][i]+")"}>
- <text textAnchor="start" x={415+i*3}>{label}</text>
- <text textAnchor="end" x={703+i*6}>{["$0.10","−$0.02","$0.08"][i]}</text>
+ {["Token cost","Yield applied","You pay"].map((label,i)=><g key={label} fontSize={i===2?34:25} transform={"translate(0 "+[605,649,724][i]+")"}>
+ <text textAnchor="start" x={410+i*3}>{label}</text>
+ <text textAnchor="end" x={709+i*4}>{["$0.10","−$0.02","$0.08"][i]}</text>
  </g>)}
  </g>
 }
