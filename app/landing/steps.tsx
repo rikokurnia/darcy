@@ -19,7 +19,7 @@ export function Terminal({request=false}){
  <rect width="128" height="104" x="5" rx="14" fill={light}/>
  {[19,30,41].map(x=><circle key={x} cx={x} cy="14" r="3" fill={dark}/>)}
  <rect x="12" y="25" width="114" height="72" rx="7" fill={dark}/>
- {request?<text fill={paper} fontSize="12" x="69" y="65" stroke="none">&gt; API request</text>:<g stroke="#e4ff98" strokeWidth="5" fill="none"><path d="M29 46 42 57 29 67"/><path className="prompt" d="M51 67H73"/></g>}
+ {request?<text fill={paper} fontSize="17" x="69" y="67" textLength="97" lengthAdjust="spacingAndGlyphs" stroke="none">&gt; API request</text>:<g stroke="#e4ff98" strokeWidth="5" fill="none"><path d="M29 46 42 57 29 67"/><path className="prompt" d="M51 67H73"/></g>}
  </g>
 }
 

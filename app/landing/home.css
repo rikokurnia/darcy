@@ -41,7 +41,7 @@ html:has(.darcy){scroll-behavior:smooth}
 .darcy .stream{width:100%;pointer-events:none;text-anchor:start}
 .ripple{margin:-4% auto -1.5%}
 .how,.partners{scroll-margin-top:5vh}
-.how{text-align:center}
+.how{text-align:center;padding-top:1%}
 .how h2{font-size:min(5vw,76px)}
 .journey{position:relative;display:grid;grid-template-columns:repeat(3,1fr);margin:2.3% 0 6%}
 .journey .tokens{position:absolute;top:11%;width:112%;left:-6%}
@@ -138,10 +138,10 @@ html:has(.darcy){scroll-behavior:smooth}
  .pitch p,.partner-copy p{font-size:clamp(16px,4.25vw,24px);max-width:32em;margin-top:1em}
  .actions{gap:2vw;margin-top:1.3em}
  .darcy .machine{width:101%;margin:8vw auto 0}
- .ripple{margin:0 0 0 -28%;width:156%!important}
+ .darcy .ripple{margin:0 0 0 -28%;width:156%}
  .how h2{font-size:9vw}
  .journey{grid-template-columns:1fr;gap:6vw;margin:7vw 0 14vw}
- .journey .tokens{width:130%;left:-18%;top:45%;transform:rotate(90deg)}
+ .journey .tokens{width:108%;left:-32%;top:43%;transform:rotate(90deg);overflow:hidden}
  .milestone{display:flex;align-items:center;justify-content:space-between}
  .milestone .diagram{width:44%;margin:0}
  .milestone>div{width:55%;font-size:clamp(16px,4.2vw,24px);padding-left:1.8em;margin:0}

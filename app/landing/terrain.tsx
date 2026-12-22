@@ -5,9 +5,9 @@ import {useEffect,useRef} from "react"
 const W=1440,H=360
 const peaks=[
  [[60,105,190],[552,99,170],[1000,145,190],[1330,102,144]],
- [[155,130,235],[330,205,299],[1248,200,283]],
+ [[155,130,235],[330,189,327],[1248,190,314]],
  [[100,78,240],[490,66,214],[860,65,262],[1436,85,200]],
- [[-10,97,255],[278,51,177],[536,130,276],[739,78,207],[1091,61,264],[1473,171,280]]
+ [[-10,97,255],[278,51,177],[536,101,276],[739,78,207],[1091,61,264],[1473,171,280]]
 ]
 function paint(canvas:HTMLCanvasElement){
  const c=canvas.getContext("2d")!
@@ -22,10 +22,10 @@ function paint(canvas:HTMLCanvasElement){
  let h=0
  for(const [center,alt,width] of ridge){
  const d=Math.abs(x-center+Math.sin(z*5+center)*z*45)
- h=Math.max(h,alt*Math.exp(-d/width*1.75))
+ h=Math.max(h,alt*Math.exp(-d/width*1.53))
  }
  const crags=Math.sin(x*.044+z*3)+.55*Math.sin(x*.142-z*8)+.34*Math.cos(x*.29+z*16)+.22*Math.sin(x*.73+z*29)
- return base+z*40-(1-z)*h*(1+crags*.042)+8*Math.sin(x*.019+z*8)
+ return base+z*40-(1-z)*h*(1+crags*.036)+8*Math.sin(x*.019+z*8)
  }
  c.font="bold "+(stride+3)+"px monospace"
  for(let row=0;row<38;row++){
@@ -39,10 +39,10 @@ function paint(canvas:HTMLCanvasElement){
  for(let x=-2;x<W+4;x+=stride){
  const y=height(x,z)
  const slope=(height(x-5,z)-height(x+5,z))*.12
- const light=Math.min(1,Math.max(0,.27+slope+rand()*.48-z*.36+(row<2?.45:0)))
+ const light=Math.min(1,Math.max(0,.25+slope+rand()*.6-z*.36+(row<2?.45:0)))
  c.fillStyle=light>.8?"#fffad7":light>.58?"#cbebbc":light>.35?"#70ae98":"#257570"
  c.globalAlpha=(layer===0?.62:1)*(.63+.37*rand())
- c.fillText(texture[Math.floor(light*10+rand())],x,y+rand()*2)
+ c.fillText(texture[Math.floor(light*10+rand())],x+rand()*2,y+rand()*2)
  }
  c.globalAlpha=1
  }
