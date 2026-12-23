@@ -1508,3 +1508,23 @@ dialog .mono-logo {
   padding: 0 0.4rem;
   border-radius: 0.35rem;
 }
+
+.usdc-amount {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.usdc-amount img {
+  width: 0.94em;
+  height: 0.94em;
+  flex: none;
+}
+.usdc-unit {
+  font-family: "Inter Variable", sans-serif;
+  font-size: 0.65em;
+  font-weight: 600;
+  letter-spacing: 0;
+}
