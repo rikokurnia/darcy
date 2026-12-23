@@ -5,6 +5,7 @@ import { Panel, Metrics, Select, Brand, ModelLogo } from "../ui";
 import { useWallet } from "../../lib/wallet/context";
 import { resolveModelBrand } from "../../lib/model-logos";
 import { formatUsdc } from "../../lib/usdc";
+import { BlendMarkets } from "../blend-markets";
 import { Usdc } from "../usdc";
 import YieldChart from "./yield-chart";
 
@@ -255,6 +256,7 @@ export default function Vault() {
         change={setTab}
         value={tab}
       >
+        <BlendMarkets />
         <div className="split sessions">
           <aside>
             <h2>Yield usage</h2>

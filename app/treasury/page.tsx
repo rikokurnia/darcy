@@ -9,6 +9,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { formatUsdc } from "../../lib/usdc";
+import { BlendMarkets } from "../blend-markets";
 import { Usdc } from "../usdc";
 import { Panel, Metrics, Select, Brand } from "../ui";
 
@@ -143,6 +144,7 @@ export default function Treasury() {
       </div>
 
       <Panel tabs={["Overview", "Public Books"]} value={tab} change={setTab}>
+        <BlendMarkets />
         {!books && data && (
           <div className="balances">
             {(data?.providerBalances || []).map((b) => (
