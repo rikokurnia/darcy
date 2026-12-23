@@ -125,7 +125,7 @@ export default function Treasury() {
           items={[
             { label: "Operator cash", value: <Usdc value={data?.operatorCashAvailable ? data.operatorCashUsdc : null} compact />, detail: "Current balance" },
             { label: "Operator yield", value: <Usdc value={data?.operatorYieldAvailable ? data.operatorYieldEarnedUsdc : null} compact />, detail: "All time" },
-            { label: "Est. route fees", value: <Usdc value={data?.routeFeesAvailable && data.periodDays === days ? data.routeFeesCoveredUsdc : null} compact />, detail: "Confirmed transfers · " + periodLabel.toLowerCase() },
+            { label: "Est. route fees", value: <Usdc value={data?.routeFeesAvailable && data.periodDays === days ? data.routeFeesCoveredUsdc : null} />, detail: data?.routes.length === 100 ? "From latest 100 records" : "Confirmed · " + periodLabel.toLowerCase() },
           ]}
         />
         <div className="range">
@@ -137,7 +137,7 @@ export default function Treasury() {
             icon={<CalendarDays />}
           />
           <small className="hero-note" role="status">
-            {loading ? "Updating treasury…" : data ? "Date range applies to fees and public books." : "Treasury data unavailable."}
+            {loading ? "Updating treasury…" : data ? "Testnet · Filters fees and Public Books." : "Treasury data unavailable."}
           </small>
         </div>
       </div>
@@ -285,7 +285,7 @@ export default function Treasury() {
                               {badgeText}
                             </span>
                           </td>
-                          {books && <td>{r.policyResult}</td>}
+                          {books && <td className="policy-result">{r.policyResult}</td>}
                           {books && (
                             <td>
                               {r.sourceExplorerUrl && (

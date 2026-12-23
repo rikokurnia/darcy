@@ -1530,3 +1530,25 @@ dialog .mono-logo {
   .sessions:has(.setup) article { order: -1; }
   .sessions .setup { margin-bottom: 0.5rem; }
 }
+
+.usdc-exact {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.stat-card { container-type: inline-size; }
+.stat-card .usdc-amount[data-size="long"] { font-size: min(1em, 10cqi); }
+.stat-card .usdc-amount[data-size="medium"] { font-size: min(1em, 13cqi); }
+@container (max-width: 174px) {
+  .stat-card .usdc-amount:not([data-size="short"]) .usdc-unit { display: none; }
+}
+@container (max-width: 125px) {
+  .stat-card .usdc-amount { font-size: min(1em, 17cqi); }
+  .stat-card .usdc-unit { display: none; }
+}
+@media (max-width: 620px) {
+  :root { --top: 286px; }
+  body:has(.treasury) { --top: 245px; }
+}
