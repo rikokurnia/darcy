@@ -14,11 +14,14 @@ import {
 export const TESTNET = Networks.TESTNET;
 export const CIRCLE_USDC_ISSUER =
   "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
+export const MAINNET_CIRCLE_USDC_ISSUER =
+  "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN";
 export const CIRCLE_FAUCET = "https://faucet.circle.com";
 export const CLAIM_AMOUNT = "10.00";
 export const COOLDOWN_MS = 60_000;
 
 const horizon = new Horizon.Server("https://horizon-testnet.stellar.org");
+const mainnetHorizon = new Horizon.Server("https://horizon.stellar.org");
 const circleUsdc = new Asset("USDC", CIRCLE_USDC_ISSUER);
 const native = Asset.native();
 const claimMemo = "Darcy Circle USDC";
@@ -109,6 +112,28 @@ export async function readWallet(address: string) {
     cooldownUntil: account ? await cooldownUntil(address) : 0,
     exists: account !== null,
   };
+}
+
+export async function readMainnetWallet(address: string) {
+  try {
+    const account = await mainnetHorizon.loadAccount(address);
+    const usdc = account.balances.find(
+      (b) =>
+        "asset_issuer" in b &&
+        b.asset_code === "USDC" &&
+        b.asset_issuer === MAINNET_CIRCLE_USDC_ISSUER,
+    );
+    return {
+      balance: usdc?.balance ?? "0.0000000",
+      cooldownUntil: 0,
+      exists: true,
+    };
+  } catch (error) {
+    if (error instanceof NotFoundError) {
+      return { balance: "0.0000000", cooldownUntil: 0, exists: false };
+    }
+    throw error;
+  }
 }
 
 function builder(

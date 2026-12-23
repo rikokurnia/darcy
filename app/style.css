@@ -1244,6 +1244,54 @@ dialog .mono-logo {
 .yield-tooltip strong {
   color: var(--lime);
 }
+.header-right {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.network-toggle {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 50px;
+  background: #00363c;
+  padding: 3px 4px;
+  color: var(--paper);
+  font-size: 0.84rem;
+  font-weight: 600;
+  border: 1px solid #1e575c;
+}
+.network-toggle button {
+  border-radius: 50px;
+  min-height: 1.85rem;
+  padding: 0.22em 0.8em;
+  gap: 0.38em;
+  color: #b7d2cf;
+}
+.network-toggle button[aria-pressed="true"] {
+  background: #0a4f55;
+  color: var(--paper);
+}
+.net-dot {
+  width: 0.52em;
+  height: 0.52em;
+  border-radius: 100%;
+  background: #5b787a;
+  display: inline-block;
+}
+.network-toggle button[aria-pressed="true"] .net-dot {
+  background: var(--lime);
+  box-shadow: 0 0 6px #e1fb00aa;
+}
+@media (max-width: 720px) {
+  .header-right {
+    gap: 0.35rem;
+  }
+  .network-toggle button {
+    padding: 0.2em 0.55em;
+    font-size: 0.78rem;
+  }
+}
 @media (max-width: 960px) {
   .balances {
     grid-template-columns: repeat(2, 1fr);

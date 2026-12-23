@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import WalletMenu from "./wallet-menu";
+import NetworkToggle from "./network-toggle";
 
 function Current() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -81,7 +82,10 @@ export default function Header() {
           </Link>
         ))}
       </nav>
-      <WalletMenu />
+      <div className="header-right">
+        <NetworkToggle />
+        <WalletMenu />
+      </div>
     </header>
   );
 }

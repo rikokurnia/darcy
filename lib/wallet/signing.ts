@@ -1,9 +1,17 @@
-import { Keypair, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
+import { Keypair, Networks, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { FundingError, TESTNET } from "./testnet";
+import type { NetworkMode } from "../config";
+
+export const MAINNET = Networks.PUBLIC;
+
+export function passphraseForNetwork(network: NetworkMode): string {
+  return network === "mainnet" ? MAINNET : TESTNET;
+}
 
 export type WalletSession = {
   address: string;
   mode: "stellar" | "demo";
+  network: NetworkMode;
   signTransaction: (transactionXdr: string) => Promise<string>;
   signAuthPayload: (bytes: Uint8Array) => Promise<Uint8Array>;
 };
@@ -18,6 +26,7 @@ export function demoSession(keypair: Keypair): WalletSession {
   return {
     address: keypair.publicKey(),
     mode: "demo",
+    network: "testnet",
     async signTransaction(transactionXdr) {
       const tx = TransactionBuilder.fromXDR(transactionXdr, TESTNET);
       tx.sign(keypair);
@@ -29,34 +38,40 @@ export function demoSession(keypair: Keypair): WalletSession {
   };
 }
 
-export async function connectStellarWallet(): Promise<WalletSession> {
+export async function connectStellarWallet(
+  network: NetworkMode = "testnet",
+): Promise<WalletSession> {
+  const expectedPassphrase = passphraseForNetwork(network);
+  const networkLabel = network === "mainnet" ? "Mainnet (Public)" : "Testnet";
+
   const api = await import("@stellar/freighter-api");
   if (!(await api.isConnected()).isConnected) {
     throw new FundingError(
       "Open the Freighter or Varial browser extension to connect.",
     );
   }
-  async function requireTestnet() {
+  async function requireNetwork() {
     const { networkPassphrase, error } = await api.getNetwork();
-    if (error || networkPassphrase !== TESTNET) {
+    if (error || networkPassphrase !== expectedPassphrase) {
       throw new FundingError(
-        "Switch your Stellar wallet to Testnet, then try again.",
+        `Switch your Stellar wallet to ${networkLabel}, then try again.`,
       );
     }
   }
 
-  await requireTestnet();
+  await requireNetwork();
   const { address, error } = await api.requestAccess();
   if (error || !address)
     throw new FundingError("Wallet access was not granted.");
   const publicKey = Keypair.fromPublicKey(address);
-  const options = { address, networkPassphrase: TESTNET };
+  const options = { address, networkPassphrase: expectedPassphrase };
 
   return {
     address,
     mode: "stellar",
+    network,
     async signTransaction(transactionXdr) {
-      await requireTestnet();
+      await requireNetwork();
       const result = await api.signTransaction(transactionXdr, options);
       if (
         result.error ||
@@ -70,7 +85,7 @@ export async function connectStellarWallet(): Promise<WalletSession> {
       return result.signedTxXdr;
     },
     async signAuthPayload(bytes) {
-      await requireTestnet();
+      await requireNetwork();
       const message = encodeWalletAuthPayload(bytes);
       const result = await api.signMessage(message, options);
       if (

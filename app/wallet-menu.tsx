@@ -3,12 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, ChevronDown, Wallet, X } from "lucide-react";
 import { useWallet } from "../lib/wallet/context";
+import { useNetwork } from "../lib/network-context";
+import { stellarAccountUrl } from "../lib/config";
 import { atFundingCap, CIRCLE_FAUCET } from "../lib/wallet/testnet";
 
 import { Usdc } from "./usdc";
 
 export default function WalletMenu() {
   const wallet = useWallet();
+  const { network, isMainnet } = useNetwork();
+  const networkLabel = isMainnet ? "Stellar Mainnet" : "Stellar Testnet";
   const popover = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(0);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -30,7 +34,7 @@ export default function WalletMenu() {
         className="lime wallet"
         popoverTarget="stellar-wallet"
         aria-label={
-          wallet.isConnected ? "Open Stellar Testnet wallet" : undefined
+          wallet.isConnected ? `Open ${networkLabel} wallet` : undefined
         }
         onClick={() => {
           setConfirmReset(false);
@@ -55,7 +59,7 @@ export default function WalletMenu() {
       >
         <div className="wallet-menu-header">
           <div>
-            <small>Stellar Testnet</small>
+            <small>{networkLabel}</small>
             <h2 id="wallet-menu-title">
               {wallet.isConnected ? "Your wallet" : "Connect wallet"}
             </h2>
@@ -77,7 +81,7 @@ export default function WalletMenu() {
                   : "Freighter / Varial"}
               </span>
               <a
-                href={`https://stellar.expert/explorer/testnet/account/${wallet.address}`}
+                href={stellarAccountUrl(wallet.address, network)}
                 target="_blank"
                 rel="noreferrer"
                 aria-label={`View ${wallet.address} on Stellar Expert`}
@@ -87,32 +91,36 @@ export default function WalletMenu() {
               </a>
             </div>
             <div className="wallet-balance">
-              <span>Circle Testnet USDC</span>
+              <span>{isMainnet ? "Circle Mainnet USDC" : "Circle Testnet USDC"}</span>
               <strong>
                 {wallet.usdcBalance === null
                   ? "Balance unavailable"
                   : <Usdc value={wallet.usdcBalance} />}
               </strong>
             </div>
-            <button
-              className="lime wallet-claim"
-              onClick={() => void wallet.claim()}
-              disabled={
-                wallet.busy ||
-                capped ||
-                cooldown > 0 ||
-                wallet.usdcBalance === null
-              }
-            >
-              Get 10 USDC
-            </button>
-            <p className="wallet-note">
-              {capped
-                ? "Claims are disabled at 20.00 USDC or more."
-                : cooldown > 0
-                  ? `Next claim in ${cooldown}s.`
-                  : "Swaps Testnet XLM for exactly 10.00 USDC. Claims have a 60-second cooldown."}
-            </p>
+            {!isMainnet && (
+              <>
+                <button
+                  className="lime wallet-claim"
+                  onClick={() => void wallet.claim()}
+                  disabled={
+                    wallet.busy ||
+                    capped ||
+                    cooldown > 0 ||
+                    wallet.usdcBalance === null
+                  }
+                >
+                  Get 10 USDC
+                </button>
+                <p className="wallet-note">
+                  {capped
+                    ? "Claims are disabled at 20.00 USDC or more."
+                    : cooldown > 0
+                      ? `Next claim in ${cooldown}s.`
+                      : "Swaps Testnet XLM for exactly 10.00 USDC. Claims have a 60-second cooldown."}
+                </p>
+              </>
+            )}
             {wallet.usdcBalance === null && !wallet.busy && (
               <button
                 className="wallet-link"
@@ -179,22 +187,26 @@ export default function WalletMenu() {
               <Wallet aria-hidden />
               <span>
                 <strong>Stellar Wallet</strong>
-                <small>Use Freighter or Varial on Testnet.</small>
-              </span>
-            </button>
-            <button
-              onClick={() => void wallet.connect("demo")}
-              disabled={wallet.busy}
-            >
-              <Wallet aria-hidden />
-              <span>
-                <strong>Demo Account</strong>
                 <small>
-                  Create a local wallet and fund it with Testnet XLM and Circle
-                  USDC.
+                  Use Freighter or Varial on {isMainnet ? "Mainnet (real USDC)" : "Testnet"}.
                 </small>
               </span>
             </button>
+            {!isMainnet && (
+              <button
+                onClick={() => void wallet.connect("demo")}
+                disabled={wallet.busy}
+              >
+                <Wallet aria-hidden />
+                <span>
+                  <strong>Demo Account</strong>
+                  <small>
+                    Create a local wallet and fund it with Testnet XLM and Circle
+                    USDC.
+                  </small>
+                </span>
+              </button>
+            )}
           </div>
         )}
         <p className="wallet-feedback" role="status">

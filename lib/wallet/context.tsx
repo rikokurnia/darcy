@@ -10,12 +10,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { claimUsdc, FundingError, readWallet } from "./testnet";
+import { claimUsdc, FundingError, readMainnetWallet, readWallet } from "./testnet";
 import {
   connectStellarWallet,
   demoSession,
   type WalletSession,
 } from "./signing";
+import { useNetwork } from "../network-context";
+import type { NetworkMode } from "../config";
 
 const demoKey = "darcy:wallet:demo-secret:testnet";
 const demoActive = "darcy:wallet:demo-active:testnet";
@@ -26,6 +28,7 @@ type Snapshot = Awaited<ReturnType<typeof readWallet>>;
 type WalletContextValue = {
   address: string | null;
   mode: WalletSession["mode"] | null;
+  network: NetworkMode;
   usdcBalance: string | null;
   isConnected: boolean;
   signTransaction: WalletSession["signTransaction"];
@@ -53,6 +56,7 @@ function restoreDemo() {
 }
 
 export function WalletProvider({ children }: { children: ReactNode }) {
+  const { network } = useNetwork();
   const session = useRef<WalletSession | null>(null);
   const pending = useRef(false);
   const [identity, setIdentity] = useState<Pick<
@@ -71,11 +75,22 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    try {
-      if (localStorage.getItem(demoActive)) select(restoreDemo());
-    } catch {
-      setMessage("The saved demo account could not be opened in this browser.");
+    // Switching between Testnet and Mainnet disconnects any wallet bound to the other network.
+    if (session.current && session.current.network !== network) {
+      select(null);
+      setMessage("");
+      setOfferCircleFaucet(false);
     }
+    if (network === "testnet" && !session.current) {
+      try {
+        if (localStorage.getItem(demoActive)) select(restoreDemo());
+      } catch {
+        setMessage("The saved demo account could not be opened in this browser.");
+      }
+    }
+  }, [network, select]);
+
+  useEffect(() => {
     function handleStorage(event: StorageEvent) {
       if (
         session.current?.mode === "demo" &&
@@ -92,7 +107,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     const active = session.current;
     if (!active) return null;
-    const next = await readWallet(active.address);
+    const next =
+      active.network === "mainnet"
+        ? await readMainnetWallet(active.address)
+        : await readWallet(active.address);
     if (session.current === active) setSnapshot(next);
     return next;
   }, []);
@@ -165,11 +183,17 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   function connect(mode: WalletSession["mode"]) {
     return run(async () => {
       if (mode === "stellar") {
-        const active = await connectStellarWallet();
-        localStorage.removeItem(demoActive);
+        const active = await connectStellarWallet(network);
+        if (network === "testnet") localStorage.removeItem(demoActive);
         select(active);
         await refreshBalance();
         return;
+      }
+
+      if (network === "mainnet") {
+        throw new FundingError(
+          "Demo accounts are Testnet-only. Connect Freighter or Varial on Stellar Mainnet.",
+        );
       }
 
       // Two tabs opening the demo at once must reuse the same wallet.
@@ -216,6 +240,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       value={{
         address: identity?.address ?? null,
         mode: identity?.mode ?? null,
+        network,
         isConnected: identity !== null,
         usdcBalance: snapshot?.balance ?? null,
         cooldownUntil: snapshot?.cooldownUntil ?? 0,
