@@ -1,0 +1,87 @@
+.blend-markets {
+  color: #f9fcf2;
+  background: linear-gradient(105deg, #115859, #064749 76%);
+  border: 1px solid #97d3ba55;
+  border-radius: 1.1rem;
+  margin: 0.6rem 0 1rem;
+  padding: 0.95rem 1.25rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1.33fr) repeat(2, minmax(0, 1fr)) auto;
+  align-items: center;
+  gap: 1rem;
+  font-size: 0.92rem;
+}
+.blend-heading, .blend-pool > div {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+}
+.blend-heading .brand {
+  background: #ecf6da;
+  border-radius: 0.8rem;
+  padding: 0.35rem;
+}
+.blend-heading .brand-img { width: 2.15rem; height: 2.15rem; }
+.blend-heading h2 { font-size: 1.11rem; margin: 0; }
+.blend-heading h2 span {
+  color: #b0e5da;
+  font-size: 0.8rem;
+  margin-left: 0.2rem;
+  font-family: "Inter Variable", sans-serif;
+  letter-spacing: 0;
+}
+.blend-heading p, .blend-source div, .blend-pool > div {
+  margin: 0.25rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: #c6e2da;
+}
+.blend-pool {
+  text-decoration: none;
+  border-left: 1px solid #9dc8bf52;
+  padding-left: clamp(0.8rem, 1.8vw, 1.85rem);
+}
+.blend-pool > span, .blend-source > span { font-weight: 600; }
+.blend-pool:hover > span, .blend-pool:focus-visible > span { text-decoration: underline; }
+.blend-pool > span svg { width: 1em; height: 1em; color: #aaede1; }
+.blend-pool > div {
+  min-height: 1.7rem;
+  font-variant-numeric: tabular-nums;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+}
+.blend-pool strong {
+  font-family: "Manrope Variable", sans-serif;
+  color: #e5ff82;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+.blend-pool small { font-size: 0.75rem; letter-spacing: 0; }
+.blend-source { text-align: right; min-width: 8rem; }
+.blend-source button { min-height: 24px; color: var(--lime); }
+@media (max-width: 1050px) {
+  .blend-markets { grid-template-columns: 1.4fr 1fr 1fr auto; padding: 0.8rem; gap: 0.6rem; }
+  .blend-pool > div { flex-direction: column; }
+}
+@media (max-width: 800px) {
+  .blend-markets { grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  .blend-heading { grid-column: 1 / -1; }
+  .blend-pool { padding-left: 0; border-left: none; }
+  .blend-pool + .blend-pool { padding-left: 0.85rem; border-left: 1px solid #9dc8bf52; }
+  .blend-source {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid #9dc8bf52;
+    padding-top: 0.55rem;
+    font-size: 0.82rem;
+  }
+  .blend-source div { margin: 0; }
+  .blend-pool > div { flex-direction: row; }
+}
+@media (max-width: 490px) {
+  .blend-pool > div { flex-direction: column; }
+  .blend-pool strong { font-size: 1.16rem; }
+}
