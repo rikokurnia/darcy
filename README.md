@@ -14,7 +14,7 @@ A dual-network (Stellar Mainnet & Testnet) AI inference payment router, pay-per-
 [![Cross-Chain](https://img.shields.io/badge/Rails-CCTP_V2_%2B_Axelar_GMP_%2B_MPP-0284C7?style=flat-square)](#how-darcy-works)
 [![Tests](https://img.shields.io/badge/Tests-72_TS_%2B_29_Rust_Passing-16A34A?style=flat-square)](#testing-and-verification)
 
-[Open Darcy](https://darrcy.vercel.app) · [Demo video](https://youtu.be/VIDEO_DEMO_LINK_HERE) · [Live verification](https://darrcy.vercel.app/verify) · [Judge walkthrough](#judge-walkthrough) · [How Darcy works](#how-darcy-works) · [On-chain evidence](#on-chain-payment--treasury-evidence) · [Run locally](#run-locally)
+[Open Darcy](https://darrcy.vercel.app) · [Demo video](https://youtu.be/Q3NLzK6pZ9k) · [Live verification](https://darrcy.vercel.app/verify) · [Judge walkthrough](#judge-walkthrough) · [How Darcy works](#how-darcy-works) · [On-chain evidence](#on-chain-payment--treasury-evidence) · [Run locally](#run-locally)
 
 </div>
 
@@ -49,7 +49,7 @@ Developers and autonomous AI agents paying for LLM inference with crypto hit thr
 
 ## Demo video
 
-> **Watch the walkthrough:** [Demo video — Darcy on Stellar Mainnet & Testnet](https://youtu.be/VIDEO_DEMO_LINK_HERE) *(placeholder — replace with final recording URL)*
+> **Watch the walkthrough:** [Demo video — Darcy on Stellar Mainnet & Testnet](https://youtu.be/Q3NLzK6pZ9k)
 
 ---
 
