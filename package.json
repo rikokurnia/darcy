@@ -38,6 +38,7 @@
   },
   "devDependencies": {
     "drizzle-kit": "^0.31.11",
+    "solc": "^0.9.0",
     "tsx": "^4.23.16",
     "vitest": "^5.1.2"
   }
