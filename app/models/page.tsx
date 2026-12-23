@@ -10,6 +10,7 @@ import {
   Trash2,
 } from "lucide-react";
 import {
+  Metrics,
   Panel,
   Select,
   CopyButton,
@@ -18,6 +19,8 @@ import {
   SUPPORTED_PROVIDERS,
   SUPPORTED_CHAINS,
 } from "../ui";
+import { Usdc } from "../usdc";
+import { formatUsdc } from "../../lib/usdc";
 import { useWallet } from "../../lib/wallet/context";
 import type { CatalogResponse, LiveModelEntry, LiveRoute } from "../../lib/providers";
 
@@ -140,13 +143,20 @@ export default function Catalog() {
 
   const list: LiveModelEntry[] = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (catalog?.models || []).filter(
-      (m) =>
-        (!q ||
-          `${m.name} ${m.id} ${m.family}`.toLowerCase().includes(q)) &&
-        m.routes.some(routeMatches),
-    );
+    return (catalog?.models || [])
+      .filter((m) => !q || [m.name, m.id, m.family].join(" ").toLowerCase().includes(q))
+      .map((m) => ({ ...m, routes: m.routes.filter(routeMatches) }))
+      .filter((m) => m.routes.length);
   }, [catalog, query, routeMatches]);
+
+  const matches = useMemo(() => {
+    const filtered = list.flatMap((m) => m.routes);
+    return {
+      routes: filtered.length,
+      chains: new Set(filtered.map((r) => r.chain)).size,
+      providers: new Set(filtered.map((r) => r.provider)).size,
+    };
+  }, [list]);
 
   const model = useMemo(
     () => list.find((m) => m.id === selectedId) ?? list[0] ?? null,
@@ -156,14 +166,13 @@ export default function Catalog() {
   const routes = useMemo(() => {
     if (!model) return [];
     return model.routes
-      .filter(routeMatches)
       .slice()
       .sort(
         (a, b) =>
           (a.estTotal1kIn1kOut - b.estTotal1kIn1kOut) *
           (sort === "Lowest cost" ? 1 : -1),
       );
-  }, [model, routeMatches, sort]);
+  }, [model, sort]);
 
   const cheapestRoute = useMemo(() => {
     if (routes.length === 0) return null;
@@ -259,6 +268,11 @@ export default function Catalog() {
     setSelectedRouteKey("");
   }
 
+  const quote = activeRoute
+    ? tokenScale === "1M"
+      ? activeRoute.inputPerMillion + activeRoute.outputPerMillion
+      : activeRoute.estTotal1kIn1kOut
+    : null;
   const quoteTimeLabel = catalog?.fetchedAt
     ? new Date(catalog.fetchedAt).toLocaleTimeString([], {
         hour: "2-digit",
@@ -277,14 +291,22 @@ export default function Catalog() {
 
   return (
     <main>
-      <div className="hero">
+      <div className="hero catalog-hero">
+        <Metrics items={[
+          { label: "Models", value: catalog ? list.length : "—",
+            detail: catalog && matches.providers + (matches.providers === 1 ? " provider" : " providers") },
+          { label: "Routes", value: catalog ? matches.routes : "—",
+            detail: catalog && matches.chains + (matches.chains === 1 ? " chain" : " chains") },
+          { label: catalog?.isStale ? "Cached estimate" : "Route estimate",
+            value: <Usdc value={quote} />, detail: tokenScale + " in + " + tokenScale + " out" },
+        ]} />
         <div className="filters">
           <label>
             <Search />
             <input
               type="search"
               aria-label="Search models"
-              placeholder="Search live models by name, family, or ID"
+              placeholder="Search by model, family or ID"
               value={query}
               onChange={(e) => {
                 search(e.target.value);
@@ -301,7 +323,6 @@ export default function Catalog() {
               resetSelection();
             }}
           />
-          <span />
           <Select
             label="Chain"
             options={["All chains", ...SUPPORTED_CHAINS]}
@@ -482,19 +503,17 @@ export default function Catalog() {
                               <td>
                                 {r.isFreeUpstream
                                   ? "0.00"
-                                  : r.inputPerMillion.toFixed(2)}
+                                  : formatUsdc(r.inputPerMillion)}
                               </td>
                               <td>
                                 {r.isFreeUpstream
                                   ? "0.00"
-                                  : r.outputPerMillion.toFixed(2)}
+                                  : formatUsdc(r.outputPerMillion)}
                               </td>
                               <td>
                                 {r.isFreeUpstream
                                   ? "0.00"
-                                  : tokenScale === "1M"
-                                    ? `$${estScaled.toFixed(2)}`
-                                    : `$${estScaled.toFixed(5)}`}
+                                  : formatUsdc(estScaled)}
                               </td>
                               <td>
                                 {r.rail}
@@ -526,12 +545,7 @@ export default function Catalog() {
                     )}
                     <span>
                       {tokenScale === "1M" ? "1M in + 1M out ≈ " : "1K in + 1K out ≈ "}
-                      {activeRoute
-                        ? tokenScale === "1M"
-                          ? (activeRoute.inputPerMillion + activeRoute.outputPerMillion).toFixed(2)
-                          : activeRoute.estTotal1kIn1kOut.toFixed(6)
-                        : "0.00"}{" "}
-                      USDC
+                      <Usdc value={quote} />
                       {model.openrouterBenchmark
                         ? ` · OpenRouter ref: ${
                             tokenScale === "1M"

@@ -170,15 +170,12 @@ nav a {
   gap: 1rem;
 }
 .filters {
-  width: min(56%, 610px);
+  width: min(69%, 925px);
   display: grid;
-  grid-template-columns: 1fr 1px 1fr;
+  grid-template-columns: minmax(0, 1.75fr) repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
 }
-.filters > span {
-  background: #28454c;
-  margin: 0.2em 0;
-}
+.filters > * { min-width: 0; background-color: #fffcf899; }
 .filters label,
 .select,
 .setup input {
@@ -191,7 +188,6 @@ nav a {
   gap: 0.7em;
 }
 .filters label {
-  grid-column: 1/-1;
   padding: 0 1em;
 }
 .filters input {
@@ -918,9 +914,7 @@ dialog [role="status"] {
     width: 100%;
     gap: 0.8em 0.4em;
   }
-  .filters > span {
-    opacity: 0;
-  }
+
   .filters label,
   .select {
     height: 2.85em;
@@ -1506,4 +1500,25 @@ dialog .mono-logo {
 
 @media (max-width: 1000px) {
   .vault .stat-card:first-child:nth-last-child(3) { grid-column: 1 / -1; }
+}
+
+.catalog-hero .stat-cards { grid-auto-columns: 1fr 1fr 1.35fr; }
+@media (min-width: 621px) and (max-width: 1000px) {
+  .catalog-hero .filters {
+    width: 72%;
+    font-size: 0.86rem;
+    grid-template-columns: 1.25fr 1fr 1fr;
+    gap: 0.45rem;
+  }
+  .filters select { padding-left: 0.6rem; padding-right: 1.6rem; }
+  .filters .select svg { right: 0.42rem; }
+}
+@media (max-width: 620px) {
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filters label { grid-column: 1 / -1; }
+  .catalog-hero .stat-cards { grid-auto-columns: 1fr 1fr 1.65fr; }
+  .catalog-hero .stat-detail { display: block; font-size: 0.72rem; }
+  .catalog-hero .stat-card { padding-inline: 0.48rem; }
+  .catalog-hero .stat-card dd:first-of-type { font-size: 1.12rem; }
+  .catalog-hero .usdc-unit { display: none; }
 }
