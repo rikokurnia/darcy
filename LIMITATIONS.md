@@ -17,8 +17,8 @@ Darcy prioritizes verifiable truth over hidden mocks. Every constraint of the **
   - **Base Sepolia (EVM · CCTP Domain 27 → 6):** 2.00 Circle USDC burned on Stellar (`92b5f2ec…`) and minted on Base Sepolia (`0x5504cc8e…`), with `darcy-policy` promoted to `Confirmed` (`6a83c86f…`).
   - **Solana Devnet (SVM · CCTP Domain 27 → 5):** 2.00 Circle USDC burned on Stellar (`5d80ff95…`) and minted on Solana Devnet (`5dBE7RKT…`, Solscan Devnet).
   - **Arbitrum Sepolia (EVM · CCTP Domain 27 → 3):** 1.50 Circle USDC burned on Stellar (`5df0b7ac…`) and minted on Arbitrum Sepolia (`0xe38b80bb…`).
+  - **Polygon Amoy (EVM · CCTP Domain 27 → 7):** 1.50 Circle USDC burned on Stellar (`18a8bbbe…`) and minted on Polygon Amoy (`0x38b50820…`).
   - **Axelar GMP (Stellar → Base Sepolia):** Atomic `darcy-gmp::send_with_gas` (`b4f811e1…`, 5 XLM gas paid in same TX) verified by Axelar validators and **executed** on `DarcyAxelarReceiver` (`0xfb3f8be1…`, TX `0x4a13c73d…`).
-- **Polygon Amoy (EVM · CCTP Domain 27 → 7):** 1.50 Circle USDC is already burned on Stellar (`18a8bbbe…`) and signed (`complete`) by Circle Iris Sandbox. Completing `receiveMessage` on Polygon Amoy requires ~0.05 Polygon Amoy POL gas on `0x58377A7e942E75bB1284B51b48D84601f95304A4` (public Amoy faucets are CAPTCHA-gated and never bypassed automatically).
 - **LayerZero V2 USDT0:** Official Tether USDT0 on Stellar is Mainnet-only (`EID 30600`); Testnet (`EID 40600`) is reserved for Test OFT stretch testing.
 
 ---
