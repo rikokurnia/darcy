@@ -18,11 +18,8 @@ const mppStore = Store.memory();
 const settledHashes = new Set<string>();
 
 function getMppSecretKey(): string {
-  const seed =
-    process.env.MPP_SECRET_KEY ||
-    process.env.OPERATOR_API_SECRET ||
-    process.env.DATABASE_URL ||
-    "darcy-stellar-mpp-mainnet-v1";
+  const seed = process.env.MPP_SECRET_KEY || process.env.OPERATOR_API_SECRET;
+  if (!seed) throw new Error("Mainnet MPP is unavailable.");
   return crypto.createHash("sha256").update(seed).digest("hex");
 }
 
@@ -233,15 +230,16 @@ export async function verifyMainnetStellarMppCharge(
     if (settledHashes.has(txHash)) {
       return { status: 402, challenge: new Response("Payment hash replay rejected", { status: 402 }) };
     }
-    if (expectedFrom && typeof payload.sourceSignature === "string") {
-      const msg = Buffer.from(`${challenge.id}:${txHash}`);
-      const sigOk = Keypair.fromPublicKey(expectedFrom).verify(
-        msg,
-        Buffer.from(payload.sourceSignature, "hex"),
-      );
-      if (!sigOk) {
-        return { status: 402, challenge: new Response("Invalid MPP source signature", { status: 402 }) };
-      }
+    if (!expectedFrom || typeof payload.sourceSignature !== "string") {
+      return { status: 402, challenge: new Response("Missing authenticated MPP source", { status: 402 }) };
+    }
+    const msg = Buffer.from(`${challenge.id}:${txHash}`);
+    const sigOk = Keypair.fromPublicKey(expectedFrom).verify(
+      msg,
+      Buffer.from(payload.sourceSignature, "hex"),
+    );
+    if (!sigOk) {
+      return { status: 402, challenge: new Response("Invalid MPP source signature", { status: 402 }) };
     }
   } else if (payload.type === "transaction" && typeof payload.transaction === "string") {
     const cfg = STELLAR_NETWORKS.mainnet;

@@ -672,6 +672,7 @@ wire_api = "responses"`;
                       </details>
                       <details>
                         <summary>Codex CLI · Responses API</summary>
+                        {isMainnet && <p>Paid Mainnet calls require operator approval.</p>}
                         <p>Issue a token that allows Laguna XS 2.1. Set DARCY_SESSION_TOKEN in your terminal and add this provider to your Codex configuration.</p>
                         <pre>
                           <CopyButton text={codexConfig} />

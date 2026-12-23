@@ -210,6 +210,7 @@ export async function fetchWithBaseX402(params: {
   payload: Record<string, unknown>;
   privateKeyHex?: string;
   maxMicroUsdc?: bigint;
+  authorizePayment?: (amountMicroUsdc: bigint) => Promise<boolean>;
   timeoutMs?: number;
 }): Promise<{
   response: Response;
@@ -264,6 +265,14 @@ export async function fetchWithBaseX402(params: {
       response: new Response(bodyText, { status: 402, headers: initial.headers }),
       x402PaidUsdc: 0,
       x402Error: selected.error,
+    };
+  }
+
+  if (params.authorizePayment && !(await params.authorizePayment(selected.amountMicroUsdc))) {
+    return {
+      response: new Response(bodyText, { status: 402, headers: initial.headers }),
+      x402PaidUsdc: 0,
+      x402Error: "The invoice exceeds the session's available spending cap.",
     };
   }
 

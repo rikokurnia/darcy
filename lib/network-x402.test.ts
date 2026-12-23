@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   getCrossChainDestinations,
   getStellarConfig,
@@ -10,6 +10,7 @@ import {
 import {
   BASE_MAINNET_USDC,
   buildX402PaymentHeader,
+  fetchWithBaseX402,
   parseX402Challenge,
   selectSafeBaseUsdcOption,
 } from "./x402";
@@ -69,6 +70,27 @@ describe("Base Mainnet x402 payment helper", () => {
       mimeType: "application/json",
     },
   };
+
+  it("does not send a payment when its reservation is rejected", async () => {
+    const request = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify(sampleChallenge), { status: 402 }),
+    );
+    try {
+      const authorizePayment = vi.fn().mockResolvedValue(false);
+      const result = await fetchWithBaseX402({
+        url: sampleChallenge.resource.url,
+        payload: {},
+        privateKeyHex: "unused",
+        authorizePayment,
+      });
+      expect(authorizePayment).toHaveBeenCalledWith(2000n);
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(result.response.status).toBe(402);
+      expect(result.x402PaidUsdc).toBe(0);
+    } finally {
+      request.mockRestore();
+    }
+  });
 
   it("parses base64 PAYMENT-REQUIRED header challenges", () => {
     const encoded = Buffer.from(JSON.stringify(sampleChallenge), "utf8").toString("base64");

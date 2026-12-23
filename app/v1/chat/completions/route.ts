@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq, isNull, lt } from "drizzle-orm";
+import { sql, and, eq, isNull, lt } from "drizzle-orm";
 import { getDb, apiCredentials, receipts, sessions, vouchers } from "../../../../db";
 import { getCatalog } from "../../../../lib/providers";
 import {
@@ -12,6 +12,7 @@ import {
 } from "../../../../lib/stellar";
 import { resolveModelBrand } from "../../../../lib/model-logos";
 import { parseNetwork, stellarTxUrl } from "../../../../lib/config";
+import { MainnetPolicyUnavailable } from "../../../../lib/policy-engine";
 import { fetchWithBaseX402, MAX_X402_MICRO_USDC } from "../../../../lib/x402";
 import {
   DEFAULT_STELLAR_MPP_CHARGE_USDC,
@@ -45,6 +46,11 @@ export async function POST(req: NextRequest) {
     const authHeader = req.headers.get("authorization") || "";
     const rawToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
 
+    const operatorSecret = process.env.OPERATOR_API_SECRET;
+    const operatorHeader = req.headers.get("x-darcy-operator-token") || "";
+    const hasOperatorApproval = Boolean(operatorSecret &&
+      Buffer.byteLength(operatorHeader) === Buffer.byteLength(operatorSecret) &&
+      crypto.timingSafeEqual(Buffer.from(operatorHeader), Buffer.from(operatorSecret)));
     const body = await req.json();
     const requestedModel: string = body?.model || "nvidia/nemotron-3.5-lightning";
     const messages = Array.isArray(body?.messages) ? body.messages : null;
@@ -102,6 +108,17 @@ export async function POST(req: NextRequest) {
       }
       cred = found;
     } else if (isStellarMppPaymentRequest(req)) {
+      if (!hasOperatorApproval) {
+        return NextResponse.json({ error: {
+          message: "Mainnet payment access is restricted to the operator pilot.",
+          type: "permission_error",
+        } }, { status: 403 });
+      }
+      const policy = await readOnChainPolicyState("mainnet");
+      if (!policy) throw new MainnetPolicyUnavailable();
+      if (policy.paused) {
+        return NextResponse.json({ error: { message: "Mainnet spending is paused.", type: "policy_paused" } }, { status: 422 });
+      }
       // Direct @stellar/mpp Mainnet payment flow (HTTP 402 Payment challenge + SEP-41 Circle USDC settlement)
       const chargeAmount = Number(
         req.headers.get("x-darcy-mpp-amount") || DEFAULT_STELLAR_MPP_CHARGE_USDC,
@@ -147,12 +164,12 @@ export async function POST(req: NextRequest) {
 
     // 1. Live route selection from real-time provider catalog (0% inference markup)
     const catalog = await getCatalog(false);
-    const matchedModel =
-      catalog.models.find(
+    const exactModel = catalog.models.find(
         (m) =>
           m.id === requestedModel ||
           m.routes.some((r) => r.providerModelId === requestedModel),
-      ) || catalog.models[0];
+      );
+    const matchedModel = exactModel ?? catalog.models[0];
 
     let eligibleRoutes = matchedModel ? [...matchedModel.routes] : [];
     if (preferredProvider !== "auto") {
@@ -169,6 +186,9 @@ export async function POST(req: NextRequest) {
     }
 
     const credNetwork = parseNetwork(cred.network);
+    if (credNetwork === "mainnet" && !exactModel) {
+      return NextResponse.json({ error: { message: "Model unavailable on Mainnet.", type: "model_not_found" } }, { status: 404 });
+    }
 
     // 2. Policy-linked pre-output auto-failover check against live darcy-policy
     const policy = await readOnChainPolicyState(credNetwork);
@@ -332,7 +352,15 @@ export async function POST(req: NextRequest) {
     }
 
     // Enforce Mainnet server-side policy pause guard before paid x402 execution
-    if (credNetwork === "mainnet" && !selectedRoute.isFreeUpstream && policy?.paused) {
+    const isPaidMainnet = credNetwork === "mainnet" && !selectedRoute.isFreeUpstream;
+    if (isPaidMainnet && !policy) throw new MainnetPolicyUnavailable();
+    if (isPaidMainnet && !hasOperatorApproval) {
+      return NextResponse.json({ error: {
+        message: "Paid Mainnet inference requires operator approval. Free models remain available.",
+        type: "permission_error",
+      } }, { status: 403 });
+    }
+    if (isPaidMainnet && policy?.paused) {
       return NextResponse.json(
         {
           error: {
@@ -349,11 +377,14 @@ export async function POST(req: NextRequest) {
     // settle the upstream HTTP 402 invoice natively in Base Mainnet USDC (strictly micro-capped).
     // On Testnet (or for keyless free models), route to verified keyless open-weight models directly.
     const mainnetX402Key = process.env.MAINNET_EVM_RELAYER_PRIVATE_KEY || "";
-    const usePaidMainnetX402 =
-      credNetwork === "mainnet" &&
-      !selectedRoute.isFreeUpstream &&
-      selectedRoute.provider === "BlockRun" &&
-      Boolean(mainnetX402Key);
+    if (isPaidMainnet &&
+      (selectedRoute.provider !== "BlockRun" || selectedRoute.chain !== "Base" || !mainnetX402Key)) {
+      return NextResponse.json({ error: {
+        message: "The selected paid Mainnet route is unavailable. Choose BlockRun on Base.",
+        type: "route_unavailable",
+      } }, { status: 503 });
+    }
+    const usePaidMainnetX402 = isPaidMainnet;
 
     const upstreamModel = usePaidMainnetX402
       ? selectedRoute.providerModelId
@@ -369,7 +400,7 @@ export async function POST(req: NextRequest) {
     };
 
     const maxCapMicro = BigInt(
-      Math.max(1_000, Math.min(Number(MAX_X402_MICRO_USDC), Math.floor(remainingCap * 1e6))),
+      Math.max(0, Math.min(Number(MAX_X402_MICRO_USDC), Math.floor(remainingCap * 1e6))),
     );
 
     const { response: upstreamRes, x402PaidUsdc, x402TxHash, x402Error } = usePaidMainnetX402
@@ -379,6 +410,21 @@ export async function POST(req: NextRequest) {
           privateKeyHex: mainnetX402Key,
           maxMicroUsdc: maxCapMicro,
           timeoutMs: 45_000,
+          authorizePayment: async (amount) => {
+            if (!cred.id) return amount <= maxCapMicro;
+            const usdc = (Number(amount) / 1e6).toFixed(6);
+            // Reserve the invoice atomically before signing. Retain the
+            // reservation if settlement is uncertain so retries cannot overspend.
+            const [reserved] = await db.update(apiCredentials)
+              .set({ spentUsdc: sql`${apiCredentials.spentUsdc} + ${usdc}::numeric` })
+              .where(and(
+                eq(apiCredentials.id, cred.id),
+                isNull(apiCredentials.revokedAt),
+                sql`${apiCredentials.expiresAt} > now()`,
+                sql`${apiCredentials.spentUsdc} + ${usdc}::numeric <= ${apiCredentials.sessionCapUsdc}`,
+              )).returning({ id: apiCredentials.id });
+            return Boolean(reserved);
+          },
         })
       : {
           response: await fetch("https://blockrun.ai/api/v1/chat/completions", {
@@ -426,8 +472,8 @@ export async function POST(req: NextRequest) {
       const operatorSubsidy = 0;
       const netRoute = Math.max(0, grossRoute - operatorSubsidy);
       const totalCharged = Math.min(remainingCap, providerCost + netRoute);
-      const userYieldUsed = Math.min(totalCharged, availableUserYield);
-      const principalUsed = Math.max(0, totalCharged - userYieldUsed);
+      const userYieldUsed = credNetwork === "testnet" ? Math.min(totalCharged, availableUserYield) : 0;
+      const principalUsed = credNetwork === "testnet" ? Math.max(0, totalCharged - userYieldUsed) : 0;
       const rhizoCost = providerCost * 1.2;
 
       const settledHash = mppSettlement?.txHash || x402TxHash || null;
@@ -467,7 +513,7 @@ export async function POST(req: NextRequest) {
         status: interrupted ? "Interrupted" : "Settled",
       });
 
-      if (cred.id) {
+      if (cred.id && !usePaidMainnetX402) {
         const newSpent = (Number(cred.spentUsdc || 0) + totalCharged).toFixed(7);
         await db
           .update(apiCredentials)
@@ -567,6 +613,9 @@ export async function POST(req: NextRequest) {
     );
     return mppSettlement ? mppSettlement.withReceipt(jsonRes) : jsonRes;
   } catch (err: any) {
+    if (err instanceof MainnetPolicyUnavailable) {
+      return NextResponse.json({ error: { message: err.message, type: "policy_unavailable" } }, { status: 503 });
+    }
     return NextResponse.json(
       { error: { message: err?.message || "Gateway inference error", type: "server_error" } },
       { status: 500 },
