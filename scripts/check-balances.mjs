@@ -23,7 +23,7 @@ const erc20 = parseAbi(["function balanceOf(address) view returns (uint256)"]);
 const chains = [
   ["Base Sepolia", baseSepolia, "https://sepolia.base.org", "0x036CbD53842c5426634e7929541eC2318f3dCF7e"],
   ["Arbitrum Sepolia", arbitrumSepolia, "https://sepolia-rollup.arbitrum.io/rpc", "0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d"],
-  ["Polygon Amoy", polygonAmoy, "https://rpc-amoy.polygon.technology", "0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582"],
+  ["Polygon Amoy", polygonAmoy, "https://polygon-amoy-bor-rpc.publicnode.com", "0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582"],
 ];
 
 for (const [name, ch, rpc, usdc] of chains) {
