@@ -11,8 +11,13 @@ import {
   verifyVoucherEd25519,
 } from "../../../../lib/stellar";
 import { resolveModelBrand } from "../../../../lib/model-logos";
-import { parseNetwork } from "../../../../lib/config";
+import { parseNetwork, stellarTxUrl } from "../../../../lib/config";
 import { fetchWithBaseX402, MAX_X402_MICRO_USDC } from "../../../../lib/x402";
+import {
+  DEFAULT_STELLAR_MPP_CHARGE_USDC,
+  isStellarMppPaymentRequest,
+  verifyMainnetStellarMppCharge,
+} from "../../../../lib/stellar-mpp";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +63,12 @@ export async function POST(req: NextRequest) {
 
     const db = getDb();
     let cred: any = null;
+    let mppSettlement: {
+      txHash: string;
+      amountUsdc: number;
+      withReceipt: (res: Response) => Response;
+    } | null = null;
+
     if (rawToken) {
       const tokenHash = hashApiToken(rawToken);
       const [found] = await db
@@ -90,11 +101,43 @@ export async function POST(req: NextRequest) {
         );
       }
       cred = found;
+    } else if (isStellarMppPaymentRequest(req)) {
+      // Direct @stellar/mpp Mainnet payment flow (HTTP 402 Payment challenge + SEP-41 Circle USDC settlement)
+      const chargeAmount = Number(
+        req.headers.get("x-darcy-mpp-amount") || DEFAULT_STELLAR_MPP_CHARGE_USDC,
+      );
+      const mppResult = await verifyMainnetStellarMppCharge(
+        req,
+        chargeAmount,
+        `Darcy Mainnet inference (${requestedModel})`,
+      );
+      if (mppResult.status === 402) {
+        return mppResult.challenge;
+      }
+      mppSettlement = {
+        txHash: mppResult.txHash,
+        amountUsdc: mppResult.amountUsdc,
+        withReceipt: mppResult.withReceipt,
+      };
+      cred = {
+        id: null,
+        network: "mainnet",
+        walletAddress:
+          req.headers.get("x-darcy-wallet") ||
+          process.env.NEXT_PUBLIC_MAINNET_OPERATOR_STELLAR_ADDRESS ||
+          "GAH7A3VHPJJZEDPP2DRC5TSEZSPKMRNSEY6ANT7RVPWCMIWTP3EYEKDK",
+        label: "Stellar MPP Mainnet",
+        clientType: "Agents",
+        sessionCapUsdc: mppResult.amountUsdc.toFixed(7),
+        spentUsdc: "0",
+        spendYieldOnly: false,
+      };
     } else {
       return NextResponse.json(
         {
           error: {
-            message: "Missing Authorization: Bearer <DARCY_SESSION_TOKEN>. Issue one at /models -> API Setup.",
+            message:
+              "Missing Authorization: Bearer <DARCY_SESSION_TOKEN> or @stellar/mpp Payment credential. Issue a token at /models -> API Setup or send X-Darcy-Payment-Mode: stellar-mpp.",
             type: "auth_error",
           },
         },
@@ -288,6 +331,19 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // Enforce Mainnet server-side policy pause guard before paid x402 execution
+    if (credNetwork === "mainnet" && !selectedRoute.isFreeUpstream && policy?.paused) {
+      return NextResponse.json(
+        {
+          error: {
+            message: "Mainnet spending policy is currently paused by operator.",
+            type: "policy_paused",
+          },
+        },
+        { status: 422 },
+      );
+    }
+
     // 4. Execute REAL live LLM inference via BlockRun.
     // On Mainnet, if the user chose a paid model and the Base Mainnet x402 relayer key is configured,
     // settle the upstream HTTP 402 invoice natively in Base Mainnet USDC (strictly micro-capped).
@@ -357,13 +413,15 @@ export async function POST(req: NextRequest) {
     const brand = resolveModelBrand(requestedModel, matchedModel?.name);
 
     async function recordReceipt(inTok: number, outTok: number, interrupted = false) {
-      // 0% inference markup; if x402 settled a paid mainnet invoice, record exact paid USDC
-      const providerCost = x402PaidUsdc > 0
-        ? x402PaidUsdc
-        : selectedRoute.isFreeUpstream
-          ? 0
-          : (inTok * selectedRoute.inputPerMillion + outTok * selectedRoute.outputPerMillion) /
-            1_000_000;
+      // 0% inference markup; record exact settled @stellar/mpp or x402 USDC cost
+      const providerCost = mppSettlement
+        ? mppSettlement.amountUsdc
+        : x402PaidUsdc > 0
+          ? x402PaidUsdc
+          : selectedRoute.isFreeUpstream
+            ? 0
+            : (inTok * selectedRoute.inputPerMillion + outTok * selectedRoute.outputPerMillion) /
+              1_000_000;
       const grossRoute = 0; // Pre-funded batch refill amortized cost
       const operatorSubsidy = 0;
       const netRoute = Math.max(0, grossRoute - operatorSubsidy);
@@ -371,6 +429,13 @@ export async function POST(req: NextRequest) {
       const userYieldUsed = Math.min(totalCharged, availableUserYield);
       const principalUsed = Math.max(0, totalCharged - userYieldUsed);
       const rhizoCost = providerCost * 1.2;
+
+      const settledHash = mppSettlement?.txHash || x402TxHash || null;
+      const settledExplorerUrl = mppSettlement?.txHash
+        ? stellarTxUrl(mppSettlement.txHash, "mainnet")
+        : x402TxHash
+          ? `https://basescan.org/tx/${x402TxHash}`
+          : null;
 
       await db.insert(receipts).values({
         id: receiptId,
@@ -383,7 +448,7 @@ export async function POST(req: NextRequest) {
         modelName: matchedModel?.name || requestedModel,
         modelFamily: brand.family,
         provider: selectedRoute.provider,
-        chain: selectedRoute.chain,
+        chain: mppSettlement ? "Stellar" : selectedRoute.chain,
         inputTokens: inTok,
         outputTokens: outTok,
         providerCostUsdc: providerCost.toFixed(7),
@@ -396,17 +461,19 @@ export async function POST(req: NextRequest) {
         refundUsdc: "0.0000000",
         refundStatus: "none",
         rhizoDeltaUsdc: (rhizoCost - totalCharged).toFixed(7),
-        settleTxHash: x402TxHash || null,
-        explorerUrl: x402TxHash ? `https://basescan.org/tx/${x402TxHash}` : null,
+        settleTxHash: settledHash,
+        explorerUrl: settledExplorerUrl,
         failoverFrom,
         status: interrupted ? "Interrupted" : "Settled",
       });
 
-      const newSpent = (Number(cred.spentUsdc || 0) + totalCharged).toFixed(7);
-      await db
-        .update(apiCredentials)
-        .set({ spentUsdc: newSpent })
-        .where(eq(apiCredentials.id, cred.id));
+      if (cred.id) {
+        const newSpent = (Number(cred.spentUsdc || 0) + totalCharged).toFixed(7);
+        await db
+          .update(apiCredentials)
+          .set({ spentUsdc: newSpent })
+          .where(eq(apiCredentials.id, cred.id));
+      }
     }
 
     const commonHeaders: Record<string, string> = {
@@ -414,11 +481,12 @@ export async function POST(req: NextRequest) {
       "X-Darcy-Receipt-Id": receiptId,
       "X-Darcy-Session-Id": sessionId,
       "X-Darcy-Provider": selectedRoute.provider,
-      "X-Darcy-Chain": selectedRoute.chain,
+      "X-Darcy-Chain": mppSettlement ? "Stellar" : selectedRoute.chain,
       "X-Darcy-Upstream-Model": upstreamModel,
       "X-Darcy-Markup-Percent": "0",
       ...(x402PaidUsdc > 0 ? { "X-Darcy-X402-Paid-Usdc": x402PaidUsdc.toFixed(6) } : {}),
       ...(x402TxHash ? { "X-Darcy-X402-Tx": x402TxHash } : {}),
+      ...(mppSettlement?.txHash ? { "X-Darcy-Stellar-Mpp-Tx": mppSettlement.txHash } : {}),
     };
     if (failoverFrom) {
       commonHeaders["X-Darcy-Failover-From"] = failoverFrom;
@@ -460,7 +528,7 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      return new Response(stream, {
+      const streamRes = new Response(stream, {
         status: 200,
         headers: {
           ...commonHeaders,
@@ -469,6 +537,7 @@ export async function POST(req: NextRequest) {
           Connection: "keep-alive",
         },
       });
+      return mppSettlement ? mppSettlement.withReceipt(streamRes) : streamRes;
     }
 
     // 5b. Non-streaming JSON path
@@ -478,21 +547,25 @@ export async function POST(req: NextRequest) {
     const outTok = Number(usage.completion_tokens ?? 32);
     await recordReceipt(inTok, outTok, false);
 
-    return NextResponse.json(
+    const jsonRes = NextResponse.json(
       {
         ...json,
         darcy: {
+          network: credNetwork,
           receiptId,
           sessionId,
           provider: selectedRoute.provider,
-          chain: selectedRoute.chain,
+          chain: mppSettlement ? "Stellar" : selectedRoute.chain,
           upstreamModel,
           markupPercent: 0,
           failoverFrom,
+          ...(mppSettlement?.txHash ? { stellarMppTxHash: mppSettlement.txHash } : {}),
+          ...(x402TxHash ? { x402TxHash } : {}),
         },
       },
       { headers: commonHeaders },
     );
+    return mppSettlement ? mppSettlement.withReceipt(jsonRes) : jsonRes;
   } catch (err: any) {
     return NextResponse.json(
       { error: { message: err?.message || "Gateway inference error", type: "server_error" } },
