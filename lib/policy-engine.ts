@@ -1,9 +1,9 @@
 import crypto from "node:crypto";
-import { and, eq, gte, sum } from "drizzle-orm";
+import { and, eq, gte, or, sum } from "drizzle-orm";
+import { neon } from "@neondatabase/serverless";
 import { getDb, policyConfigs, treasuryRoutes } from "../db";
 import {
   getCrossChainDestinations,
-  getDeployedContracts,
   stellarTxUrl,
 } from "./config";
 
@@ -23,124 +23,55 @@ export interface MainnetPolicyEvaluation {
   routeId?: string;
 }
 
-export function defaultMainnetApprovedDestinations(): ApprovedDestinationEntry[] {
-  const contracts = getDeployedContracts("mainnet");
-  const list: ApprovedDestinationEntry[] = [];
-  if (contracts.evmRelayerAddress) {
-    list.push(
-      { chain: "Base", domain: 6, address: contracts.evmRelayerAddress },
-      { chain: "Arbitrum", domain: 3, address: contracts.evmRelayerAddress },
-      { chain: "Polygon", domain: 7, address: contracts.evmRelayerAddress },
-    );
+export class MainnetPolicyUnavailable extends Error {
+  constructor(options?: ErrorOptions) {
+    super("Mainnet spending policy is unavailable. Spending is disabled.", options);
   }
-  if (contracts.solanaRelayerAddress) {
-    list.push({ chain: "Solana", domain: 5, address: contracts.solanaRelayerAddress });
-  }
-  return list;
 }
 
-export async function ensureMainnetPolicyConfig() {
-  const defaults = {
-    network: "mainnet",
-    enforcementMode: "server-enforced",
-    dailyCapUsdc: "5.0000000",
-    perTxCapUsdc: "2.0000000",
-    maxFeeBps: 50,
-    minReserveUsdc: "0.0500000",
-    approvedDestinations: defaultMainnetApprovedDestinations(),
-    paused: false,
-  };
-
-  if (!process.env.DATABASE_URL) {
-    return defaults;
-  }
-
+export async function readMainnetPolicyState(operatorCashUsdc = 0) {
   try {
     const db = getDb();
-    const [existing] = await db
-      .select()
-      .from(policyConfigs)
-      .where(eq(policyConfigs.network, "mainnet"))
-      .limit(1);
-
-    if (existing) {
-      return existing;
-    }
-
-    await db
-      .insert(policyConfigs)
-      .values(defaults)
-      .onConflictDoNothing();
-
-    return defaults;
-  } catch {
-    return defaults;
-  }
-}
-
-/**
- * Read live Mainnet Server-Enforced Spending Policy state (Neon Postgres + live Stellar balance).
- * Matches the exact structure returned by `readOnChainPolicyState` on Testnet.
- */
-export async function readMainnetPolicyState(operatorCashUsdc = 0) {
-  const cfg = await ensureMainnetPolicyConfig();
-
-  let spent24hUsdc = 0;
-  let inFlightUsdc = 0;
-
-  if (process.env.DATABASE_URL) {
-    try {
-      const db = getDb();
-      const since24h = new Date(Date.now() - 86_400 * 1000);
-      const [[confirmedRow], [reportedRow]] = await Promise.all([
-        db
-          .select({ total: sum(treasuryRoutes.amountUsdc) })
-          .from(treasuryRoutes)
-          .where(
-            and(
-              eq(treasuryRoutes.network, "mainnet"),
-              eq(treasuryRoutes.policyStatus, "Approved"),
-              eq(treasuryRoutes.settlementStatus, "confirmed"),
-              gte(treasuryRoutes.createdAt, since24h),
-            ),
+    const since = new Date(Date.now() - 86_400 * 1000);
+    const [config, spending] = await db.batch([
+      db.select().from(policyConfigs).where(eq(policyConfigs.network, "mainnet")).limit(1),
+      db.select({ status: treasuryRoutes.settlementStatus, total: sum(treasuryRoutes.amountUsdc) })
+        .from(treasuryRoutes)
+        .where(and(
+          eq(treasuryRoutes.network, "mainnet"),
+          eq(treasuryRoutes.policyStatus, "Approved"),
+          or(
+            eq(treasuryRoutes.settlementStatus, "reported"),
+            and(eq(treasuryRoutes.settlementStatus, "confirmed"),
+              gte(treasuryRoutes.confirmedAt, since)),
           ),
-        db
-          .select({ total: sum(treasuryRoutes.amountUsdc) })
-          .from(treasuryRoutes)
-          .where(
-            and(
-              eq(treasuryRoutes.network, "mainnet"),
-              eq(treasuryRoutes.policyStatus, "Approved"),
-              eq(treasuryRoutes.settlementStatus, "reported"),
-              gte(treasuryRoutes.createdAt, since24h),
-            ),
-          ),
-      ]);
-      spent24hUsdc = Number(confirmedRow?.total ?? 0);
-      inFlightUsdc = Number(reportedRow?.total ?? 0);
-    } catch {
-      // keep zero fallback if DB unreachable
-    }
+        ))
+        .groupBy(treasuryRoutes.settlementStatus),
+    ]);
+    const [cfg] = config;
+    if (!cfg || !Array.isArray(cfg.approvedDestinations)) throw new MainnetPolicyUnavailable();
+    const total = (status: string) => Number(spending.find((r) => r.status === status)?.total ?? 0);
+    const limits = [Number(cfg.dailyCapUsdc), Number(cfg.perTxCapUsdc),
+      Number(cfg.minReserveUsdc), cfg.maxFeeBps, total("confirmed"), total("reported"), operatorCashUsdc];
+    if (limits.some((value) => !Number.isFinite(value) || value < 0)) throw new MainnetPolicyUnavailable();
+    return {
+      policyContractId: MAINNET_POLICY_ENGINE_ID,
+      enforcementMode: "server-enforced" as const,
+      dailyCapUsdc: Number(cfg.dailyCapUsdc),
+      perTxCapUsdc: Number(cfg.perTxCapUsdc),
+      maxFeeBps: cfg.maxFeeBps,
+      maxFeePercent: cfg.maxFeeBps / 100,
+      minReserveUsdc: Number(cfg.minReserveUsdc),
+      spent24hUsdc: total("confirmed"),
+      inFlightUsdc: total("reported"),
+      contractCashUsdc: operatorCashUsdc,
+      paused: cfg.paused,
+      approvedDestinations: cfg.approvedDestinations as ApprovedDestinationEntry[],
+    };
+  } catch (cause) {
+    if (cause instanceof MainnetPolicyUnavailable) throw cause;
+    throw new MainnetPolicyUnavailable({ cause });
   }
-
-  const maxFeeBps = Number(cfg.maxFeeBps ?? 50);
-
-  return {
-    policyContractId: MAINNET_POLICY_ENGINE_ID,
-    enforcementMode: "server-enforced" as const,
-    dailyCapUsdc: Number(cfg.dailyCapUsdc),
-    perTxCapUsdc: Number(cfg.perTxCapUsdc),
-    maxFeeBps,
-    maxFeePercent: maxFeeBps / 100,
-    minReserveUsdc: Number(cfg.minReserveUsdc),
-    spent24hUsdc,
-    inFlightUsdc,
-    contractCashUsdc: operatorCashUsdc,
-    paused: Boolean(cfg.paused),
-    approvedDestinations: (Array.isArray(cfg.approvedDestinations)
-      ? cfg.approvedDestinations
-      : defaultMainnetApprovedDestinations()) as ApprovedDestinationEntry[],
-  };
 }
 
 /**
@@ -168,7 +99,7 @@ export function evaluatePolicyRules(
 ): MainnetPolicyEvaluation {
   const feeBps =
     request.amountUsdc > 0
-      ? Math.round((request.estFeeUsdc / request.amountUsdc) * 10_000)
+      ? Math.ceil((request.estFeeUsdc / request.amountUsdc) * 10_000)
       : 0;
 
   if (policy.paused) {
@@ -200,10 +131,10 @@ export function evaluatePolicyRules(
 
   const approvedMatch = policy.approvedDestinations.some(
     (d) =>
-      d.chain === request.destChain &&
-      d.address.toLowerCase() === request.destAddress.toLowerCase(),
+      d?.chain === request.destChain && typeof d.address === "string" &&
+      (d.chain === "Solana" ? d.address === request.destAddress : d.address.toLowerCase() === request.destAddress.toLowerCase()),
   );
-  if (policy.approvedDestinations.length > 0 && !approvedMatch) {
+  if (!approvedMatch) {
     return {
       approved: false,
       errorCode: 13,
@@ -223,7 +154,7 @@ export function evaluatePolicyRules(
 
   if (
     request.enforceReserve !== false &&
-    policy.contractCashUsdc - request.amountUsdc < policy.minReserveUsdc
+    policy.contractCashUsdc - policy.inFlightUsdc - request.amountUsdc < policy.minReserveUsdc
   ) {
     return {
       approved: false,
@@ -279,6 +210,56 @@ export async function enforceAndAuditMainnetPolicy(params: {
       ? destCfg.explorerTxBase + params.destTxHash
       : null;
 
+    if (verdict.approved) {
+      const databaseUrl = process.env.DATABASE_URL;
+      if (!databaseUrl) throw new MainnetPolicyUnavailable();
+      // Reserve the budget and write the audit row in the same serializable
+      // operation. Concurrent requests must never both count the same funds.
+      const sql = neon(databaseUrl);
+      try {
+        const [rows] = await sql.transaction([
+          sql`INSERT INTO treasury_routes (
+            id, network, route_id, rail, source_chain, dest_chain, provider, asset,
+            dest_address, amount_usdc, est_fee_usdc, fee_bps, policy_status, policy_result,
+            settlement_status, source_tx_hash, dest_tx_hash, source_explorer_url,
+            dest_explorer_url, is_controlled_test, confirmed_at
+          )
+          SELECT ${"tr_" + crypto.randomBytes(8).toString("hex")}, 'mainnet', ${routeId},
+            ${params.rail}, 'Stellar', ${params.destChain}, ${params.provider}, 'USDC',
+            ${params.destAddress}, ${params.amountUsdc.toFixed(7)}::numeric,
+            ${params.estFeeUsdc.toFixed(7)}::numeric, ${verdict.feeBps}, 'Approved',
+            ${verdict.policyResult}, ${params.destTxHash ? "confirmed" : "reported"},
+            ${params.sourceTxHash || null}, ${params.destTxHash || null}, ${sourceExplorerUrl},
+            ${destExplorerUrl}, ${Boolean(params.isControlledTest)},
+            CASE WHEN ${Boolean(params.destTxHash)} THEN now() ELSE NULL END
+          FROM policy_configs p
+          WHERE p.network = 'mainnet' AND NOT p.paused
+            AND p.daily_cap_usdc = ${policy.dailyCapUsdc}::numeric
+            AND p.per_tx_cap_usdc = ${policy.perTxCapUsdc}::numeric
+            AND p.max_fee_bps = ${policy.maxFeeBps}
+            AND p.min_reserve_usdc = ${policy.minReserveUsdc}::numeric
+            AND p.approved_destinations = ${JSON.stringify(policy.approvedDestinations)}::jsonb
+            AND ${params.amountUsdc.toFixed(7)}::numeric + (
+              SELECT COALESCE(SUM(amount_usdc), 0) FROM treasury_routes
+              WHERE network = 'mainnet' AND policy_status = 'Approved'
+                AND (settlement_status = 'reported' OR
+                  (settlement_status = 'confirmed' AND confirmed_at >= now() - interval '24 hours'))
+            ) <= p.daily_cap_usdc
+            AND (NOT ${params.enforceReserve !== false} OR
+              ${params.operatorCashUsdc.toFixed(7)}::numeric - ${params.amountUsdc.toFixed(7)}::numeric - (
+                SELECT COALESCE(SUM(amount_usdc), 0) FROM treasury_routes
+                WHERE network = 'mainnet' AND policy_status = 'Approved' AND settlement_status = 'reported'
+              ) >= p.min_reserve_usdc)
+          RETURNING id`,
+        ], { isolationLevel: "Serializable" });
+        if (rows.length !== 1) throw new MainnetPolicyUnavailable();
+      } catch (cause) {
+        if (cause instanceof MainnetPolicyUnavailable) throw cause;
+        throw new MainnetPolicyUnavailable({ cause });
+      }
+      return { ...verdict, routeId };
+    }
+
     await db.insert(treasuryRoutes).values({
       id: "tr_" + crypto.randomBytes(8).toString("hex"),
       network: "mainnet",
@@ -295,17 +276,13 @@ export async function enforceAndAuditMainnetPolicy(params: {
       policyStatus: verdict.approved ? "Approved" : "Blocked",
       policyErrorCode: verdict.errorCode,
       policyResult: verdict.policyResult,
-      settlementStatus: verdict.approved
-        ? params.destTxHash
-          ? "confirmed"
-          : "reported"
-        : "blocked",
+      settlementStatus: "blocked",
       sourceTxHash: params.sourceTxHash || null,
       destTxHash: params.destTxHash || null,
       sourceExplorerUrl,
       destExplorerUrl,
       isControlledTest: Boolean(params.isControlledTest),
-      confirmedAt: verdict.approved && params.destTxHash ? new Date() : null,
+      confirmedAt: null,
     });
 
     return { ...verdict, routeId };

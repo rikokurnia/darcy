@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb, treasuryRoutes } from "../../../../db";
 import { getWalletCircleUsdcBalance, readOnChainPolicyState } from "../../../../lib/stellar";
-import { enforceAndAuditMainnetPolicy } from "../../../../lib/policy-engine";
+import { enforceAndAuditMainnetPolicy, MainnetPolicyUnavailable } from "../../../../lib/policy-engine";
 import {
   getCrossChainDestinations,
   getDeployedContracts,
@@ -48,10 +48,14 @@ export async function POST(req: NextRequest) {
 
     const d = parsed.data;
     if (d.network === "mainnet") {
+      if ([d.amountUsdc, d.estFeeUsdc].some((n) => Number(n.toFixed(7)) !== n)) {
+        return NextResponse.json({ error: "USDC amounts support up to seven decimal places." }, { status: 400 });
+      }
       const contracts = getDeployedContracts("mainnet");
       const opBal = contracts.operatorAddress
         ? await getWalletCircleUsdcBalance(contracts.operatorAddress, "mainnet")
         : { usdc: 0, hasTrustline: false, exists: false };
+      if (!opBal.exists) throw new MainnetPolicyUnavailable();
       const verdict = await enforceAndAuditMainnetPolicy({
         rail: d.rail,
         destChain: d.destChain,
@@ -149,6 +153,9 @@ export async function POST(req: NextRequest) {
       { status: blocked ? 422 : 200 },
     );
   } catch (err: any) {
+    if (err instanceof MainnetPolicyUnavailable) {
+      return NextResponse.json({ error: err.message }, { status: 503 });
+    }
     return NextResponse.json(
       { error: err?.message || "Treasury rebalance check failed" },
       { status: 500 },

@@ -86,6 +86,14 @@ describe("Mainnet Server-Enforced Spending Policy engine", () => {
     expect(res.errorCode).toBe(13);
   });
 
+  it("refuses all destinations when the allowlist is empty", () => {
+    const verdict = evaluatePolicyRules({ ...basePolicy, approvedDestinations: [] }, {
+      destChain: "Base", destAddress: basePolicy.approvedDestinations[0].address,
+      amountUsdc: 0.01, estFeeUsdc: 0,
+    });
+    expect(verdict).toMatchObject({ approved: false, errorCode: 13 });
+  });
+
   it("blocks excessive bridge fees (#14) and reserve breaches (#15)", () => {
     const feeBlocked = evaluatePolicyRules(basePolicy, {
       destChain: "Base",
