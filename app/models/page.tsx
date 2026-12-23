@@ -19,6 +19,7 @@ import {
   SUPPORTED_PROVIDERS,
   SUPPORTED_CHAINS,
 } from "../ui";
+import { routeCost } from "../../lib/route-cost";
 import { Usdc } from "../usdc";
 import { formatUsdc } from "../../lib/usdc";
 import { useWallet } from "../../lib/wallet/context";
@@ -269,11 +270,7 @@ export default function Catalog() {
     setSelectedRouteKey("");
   }
 
-  const quote = activeRoute
-    ? tokenScale === "1M"
-      ? activeRoute.inputPerMillion + activeRoute.outputPerMillion
-      : activeRoute.estTotal1kIn1kOut
-    : null;
+  const quote = routeCost(activeRoute, tokenScale);
   const quoteTimeLabel = catalog?.fetchedAt
     ? new Date(catalog.fetchedAt).toLocaleTimeString([], {
         hour: "2-digit",
@@ -291,7 +288,7 @@ export default function Catalog() {
   const sdkSnippet = `import OpenAI from "openai";\n\nconst client = new OpenAI({\n  baseURL: "${origin}/v1",\n  apiKey: process.env.DARCY_SESSION_TOKEN,\n});\n\nconst stream = await client.chat.completions.create({\n  model: "${model?.id || "nvidia/nemotron-3.5-lightning"}",\n  messages: [{ role: "user", content: "Hello from Darcy" }],\n  stream: true,\n});`;
 
   return (
-    <main>
+    <main aria-label="Models">
       <div className="hero catalog-hero">
         <Metrics items={[
           { label: "Models", value: catalog ? list.length : "—",
@@ -340,7 +337,7 @@ export default function Catalog() {
           <aside>
             <div className="row" style={{ marginBottom: "0.7rem" }}>
               <h2 style={{ margin: 0 }}>
-                Live catalog ({list.length})
+                {catalog?.isStale ? "Cached catalog" : "Live catalog"}
               </h2>
               <button
                 aria-label="Refresh live quotes"
@@ -431,7 +428,7 @@ export default function Catalog() {
                     <span>
                       {catalog?.isStale
                         ? `Stale quote (cached ${quoteTimeLabel})`
-                        : `Live quotes (${quoteTimeLabel}) · 0% Darcy markup · USDC / 1M tokens`}
+                        : `Live quotes (${quoteTimeLabel}) · 0% Darcy markup`}
                     </span>
                     <div className="rate-controls">
                       <Select
@@ -450,7 +447,7 @@ export default function Catalog() {
                     </div>
                   </div>
                   <p className="rate-assumption" id="rate-assumption">
-                    Rates per 1M tokens. Estimates cover {tokenScale} input and {tokenScale} output tokens. Refill fees are separate.
+                    Rates in USDC per 1M tokens. Estimates cover {tokenScale} input and {tokenScale} output tokens. Refill fees are separate.
                   </p>
                   <div className="scroll">
                     <table className="rates" aria-describedby="rate-assumption">
@@ -478,10 +475,6 @@ export default function Catalog() {
                             activeRoute.chain === r.chain;
                           const liq = chainLiquidity[r.chain];
                           const isLow = !r.isFreeUpstream && liq !== undefined && liq.balanceUsdc < liq.thresholdUsdc;
-                          const estScaled =
-                            tokenScale === "1M"
-                              ? r.inputPerMillion + r.outputPerMillion
-                              : r.estTotal1kIn1kOut;
                           return (
                             <tr
                               key={key}
@@ -510,7 +503,7 @@ export default function Catalog() {
                                   : formatUsdc(r.outputPerMillion)}
                               </td>
                               <td className="estimate">
-                                {formatUsdc(r.isFreeUpstream ? 0 : estScaled)}
+                                {formatUsdc(routeCost(r, tokenScale))}
                               </td>
                               <td>
                                 {r.rail}
@@ -545,12 +538,7 @@ export default function Catalog() {
                       <Usdc value={quote} />
                       {model.openrouterBenchmark
                         ? ` · OpenRouter ref: ${
-                            tokenScale === "1M"
-                              ? formatUsdc(
-                                  model.openrouterBenchmark.inputPerMillion +
-                                  model.openrouterBenchmark.outputPerMillion
-                                )
-                              : formatUsdc(model.openrouterBenchmark.estTotal1kIn1kOut)
+                            formatUsdc(routeCost(model.openrouterBenchmark, tokenScale))
                           } USDC`
                         : ""}
                     </span>
