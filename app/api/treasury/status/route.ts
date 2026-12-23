@@ -70,10 +70,12 @@ export async function GET(req: NextRequest) {
     }
 
     const opPool = onChainVault?.operatorPool;
-    const operatorCashUsdc =
-      (opPool?.totalPrincipal ?? 0) +
-      (onChainPolicy?.contractCashUsdc ?? 0) +
-      operatorStellarBal.usdc;
+    const isMainnetProtocolNative = network === "mainnet" && !contracts.policyContractId;
+    const operatorCashUsdc = isMainnetProtocolNative
+      ? (opPool?.totalPrincipal ?? 0) + operatorStellarBal.usdc
+      : (opPool?.totalPrincipal ?? 0) +
+        (onChainPolicy?.contractCashUsdc ?? 0) +
+        operatorStellarBal.usdc;
     const operatorYieldEarnedUsdc = opPool?.totalYieldAccrued ?? 0;
     const operatorYieldAvailableUsdc = opPool?.totalYieldAvailable ?? 0;
 
@@ -123,7 +125,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       network: cfg.network,
       periodDays: days,
-      operatorCashAvailable: Boolean(opPool && onChainPolicy && operatorStellarBal.exists),
+      operatorCashAvailable: Boolean(
+        onChainPolicy && operatorStellarBal.exists && (opPool || isMainnetProtocolNative),
+      ),
       operatorYieldAvailable: Boolean(opPool),
       routeFeesAvailable: Boolean(process.env.DATABASE_URL),
       operatorCashUsdc,
@@ -138,8 +142,8 @@ export async function GET(req: NextRequest) {
       providerBalances,
       routes,
       contracts: {
-        vaultContractId: contracts.vaultContractId || null,
-        policyContractId: contracts.policyContractId || null,
+        vaultContractId: contracts.vaultContractId || onChainVault?.vaultContractId || null,
+        policyContractId: contracts.policyContractId || onChainPolicy?.policyContractId || null,
         channelContractId: contracts.channelContractId || null,
         cctpTokenMessengerMinter: cfg.cctpTokenMessengerMinter,
         axelarGateway: cfg.axelarGateway || null,
