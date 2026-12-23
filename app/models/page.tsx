@@ -568,7 +568,11 @@ wire_api = "responses"`;
                     OpenAI-compatible endpoint · <strong>{endpoint}</strong>
                     <CopyButton text={endpoint} />
                     {" · "}
-                    <span>{isMainnet ? "Stellar Mainnet (Real USDC)" : "Stellar Testnet"}</span>
+                    <span>
+                      {isMainnet
+                        ? "Stellar Mainnet (Blend V2 · @stellar/mpp · Base x402)"
+                        : "Stellar Testnet"}
+                    </span>
                   </p>
 
                   <div className="setup-grid">
