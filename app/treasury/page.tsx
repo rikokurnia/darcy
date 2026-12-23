@@ -27,6 +27,7 @@ interface TreasuryResponse {
   userVaultSeparatedUsdc: number;
   policy: {
     policyContractId: string;
+    enforcementMode?: "server-enforced" | "on-chain";
     dailyCapUsdc: number;
     perTxCapUsdc: number;
     maxFeePercent: number;
@@ -209,7 +210,13 @@ export default function Treasury() {
                 ],
                 [
                   "Policy status",
-                  policy ? (policy.paused ? "Paused" : "Active on-chain") : "—",
+                  policy
+                    ? policy.paused
+                      ? "Paused"
+                      : isMainnet || policy.enforcementMode === "server-enforced"
+                        ? "Active (Server-Enforced)"
+                        : "Active on-chain"
+                    : "—",
                 ],
               ].map(([key, value]) => (
                 <div className="row" key={key}>
@@ -331,7 +338,7 @@ export default function Treasury() {
                                   {destExplorerLabel(r.rail, r.destChain, r.destExplorerUrl)} <ExternalLink />
                                 </a>
                               )}
-                              {!r.sourceExplorerUrl && !r.destExplorerUrl && "On-chain refusal"}
+                              {!r.sourceExplorerUrl && !r.destExplorerUrl && (isMainnet ? "Policy engine refusal" : "On-chain refusal")}
                             </td>
                           )}
                         </tr>
