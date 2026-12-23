@@ -2,12 +2,19 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb, treasuryRoutes } from "../../../../db";
-import { readOnChainPolicyState } from "../../../../lib/stellar";
-import { CROSS_CHAIN_DESTINATIONS, stellarTxUrl, axelarscanUrl } from "../../../../lib/config";
+import { getWalletCircleUsdcBalance, readOnChainPolicyState } from "../../../../lib/stellar";
+import { enforceAndAuditMainnetPolicy } from "../../../../lib/policy-engine";
+import {
+  getCrossChainDestinations,
+  getDeployedContracts,
+  stellarTxUrl,
+  axelarscanUrl,
+} from "../../../../lib/config";
 
 export const dynamic = "force-dynamic";
 
 const RebalanceSchema = z.object({
+  network: z.enum(["testnet", "mainnet"]).default("testnet"),
   rail: z.enum(["CCTP", "Axelar GMP", "LayerZero V2"]),
   destChain: z.enum(["Base", "Solana", "Arbitrum", "Polygon"]),
   provider: z.string().default("BlockRun"),
@@ -40,7 +47,36 @@ export async function POST(req: NextRequest) {
     }
 
     const d = parsed.data;
-    const policy = await readOnChainPolicyState();
+    if (d.network === "mainnet") {
+      const contracts = getDeployedContracts("mainnet");
+      const opBal = contracts.operatorAddress
+        ? await getWalletCircleUsdcBalance(contracts.operatorAddress, "mainnet")
+        : { usdc: 0, hasTrustline: false, exists: false };
+      const verdict = await enforceAndAuditMainnetPolicy({
+        rail: d.rail,
+        destChain: d.destChain,
+        provider: d.provider,
+        destAddress: d.destAddress,
+        amountUsdc: d.amountUsdc,
+        estFeeUsdc: d.estFeeUsdc,
+        operatorCashUsdc: opBal.usdc,
+        sourceTxHash: d.sourceTxHash,
+        destTxHash: d.destTxHash,
+        isControlledTest: d.isControlledTest,
+        recordAudit: true,
+      });
+      return NextResponse.json(
+        {
+          routeId: verdict.routeId,
+          policyStatus: verdict.approved ? "Approved" : "Blocked",
+          policyErrorCode: verdict.errorCode,
+          policyResult: verdict.policyResult,
+        },
+        { status: verdict.approved ? 200 : 422 },
+      );
+    }
+
+    const policy = await readOnChainPolicyState("testnet");
     const feeBps = d.amountUsdc > 0 ? Math.round((d.estFeeUsdc / d.amountUsdc) * 10_000) : 0;
 
     // Evaluate against live on-chain darcy-policy limits
@@ -68,8 +104,8 @@ export async function POST(req: NextRequest) {
 
     const blocked = policyErrorCode !== null;
     const routeId = "rt_" + crypto.randomBytes(10).toString("hex");
-    const destCfg = CROSS_CHAIN_DESTINATIONS[d.destChain];
-    const sourceExplorerUrl = d.sourceTxHash ? stellarTxUrl(d.sourceTxHash) : null;
+    const destCfg = getCrossChainDestinations("testnet")[d.destChain];
+    const sourceExplorerUrl = d.sourceTxHash ? stellarTxUrl(d.sourceTxHash, "testnet") : null;
     const destExplorerUrl = d.destTxHash
       ? d.rail === "Axelar GMP"
         ? axelarscanUrl(d.sourceTxHash || d.destTxHash)
