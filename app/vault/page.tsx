@@ -122,7 +122,7 @@ export default function Vault() {
       setTxMessage("Connect a Stellar Testnet wallet first.");
       return;
     }
-    const amt = explicitAmount ?? Number(amount);
+    const amt = explicitAmount ?? (action === "deposit" || action === "withdraw" ? Number(amount) : 0);
     if (
       action !== "trustline" &&
       action !== "redeposit_refund" &&
@@ -130,6 +130,17 @@ export default function Vault() {
     ) {
       setTxMessage("Enter a valid Circle Testnet USDC amount.");
       return;
+    }
+
+    if (action === "withdraw" || action === "deposit") {
+      if (Number(amt.toFixed(7)) !== amt) {
+        setTxMessage("Use up to seven decimal places.");
+        return;
+      }
+      if (action === "withdraw" && amt > (summary?.withdrawableUsdc ?? 0)) {
+        setTxMessage("Amount exceeds the withdrawable balance.");
+        return;
+      }
     }
 
     setTxBusy(true);
@@ -166,7 +177,11 @@ export default function Vault() {
       const subData = await subRes.json();
       if (!subRes.ok) throw new Error(subData.error || "Transaction submission failed");
 
-      setTxMessage(`Confirmed on Stellar Testnet (${subData.hash.slice(0, 10)}…)`);
+      setTxMessage(
+        subData.status !== "SUCCESS" ? "Submitted to Stellar Testnet. Confirmation pending."
+          : subData.payoutUsdc != null ? "Withdrew " + formatUsdc(subData.payoutUsdc) + " USDC."
+          : "Confirmed on Stellar Testnet."
+      );
       setTxExplorerUrl(subData.explorerUrl || "");
       setAmount("");
       await loadSummary();

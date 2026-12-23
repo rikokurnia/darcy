@@ -1,9 +1,10 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { Transaction } from "@stellar/stellar-sdk";
+import { Transaction, scValToNative } from "@stellar/stellar-sdk";
 import {
   getRpcServer,
+  stroopsToUsdc,
   prepareVaultTransactionXdr,
 } from "../../../../lib/stellar";
 import { STELLAR_CONFIG, stellarTxUrl } from "../../../../lib/config";
@@ -21,7 +22,10 @@ const PrepareSchema = z.object({
     "trustline",
     "submit",
   ]),
-  amountUsdc: z.number().positive().optional(),
+  amountUsdc: z.number().positive().refine(
+    (n) => Number.isSafeInteger(Math.round(n * 10_000_000)) && Number(n.toFixed(7)) === n,
+    "USDC supports up to seven decimal places.",
+  ).optional(),
   signedXdr: z.string().optional(),
   eventType: z.string().optional(),
 });
@@ -55,12 +59,17 @@ export async function POST(req: NextRequest) {
       }
 
       // Poll up to 15 seconds for ledger confirmation
-      let finalStatus = sendRes.status;
+      let finalStatus: string = sendRes.status;
+      let payoutUsdc: number | null = null;
       for (let i = 0; i < 10; i++) {
         await new Promise((r) => setTimeout(r, 1500));
         const getRes = await server.getTransaction(sendRes.hash);
         if (getRes.status === "SUCCESS") {
-          finalStatus = "SUCCESS" as any;
+          finalStatus = "SUCCESS";
+          if (eventType === "withdraw" && getRes.returnValue) {
+            const payout: unknown = scValToNative(getRes.returnValue);
+            if (typeof payout === "bigint") payoutUsdc = stroopsToUsdc(payout);
+          }
           break;
         }
         if (getRes.status === "FAILED") {
@@ -79,16 +88,17 @@ export async function POST(req: NextRequest) {
           walletAddress,
           poolKind: "User",
           eventType: eventType || "deposit",
-          amountUsdc: (amountUsdc || 0).toFixed(7),
+          amountUsdc: (payoutUsdc ?? amountUsdc ?? 0).toFixed(7),
           txHash: sendRes.hash,
           explorerUrl,
-          status: finalStatus === ("SUCCESS" as any) ? "confirmed" : "pending",
+          status: finalStatus === "SUCCESS" ? "confirmed" : "pending",
         });
       }
 
       return NextResponse.json({
         hash: sendRes.hash,
         status: finalStatus,
+        payoutUsdc,
         explorerUrl,
       });
     }
