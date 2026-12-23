@@ -5,12 +5,7 @@ import { ArrowUpRight, ChevronDown, Wallet, X } from "lucide-react";
 import { useWallet } from "../lib/wallet/context";
 import { atFundingCap, CIRCLE_FAUCET } from "../lib/wallet/testnet";
 
-function displayBalance(value: string, maxFractionDigits: number) {
-  return Number(value).toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: maxFractionDigits,
-  });
-}
+import { Usdc } from "./usdc";
 
 export default function WalletMenu() {
   const wallet = useWallet();
@@ -44,10 +39,8 @@ export default function WalletMenu() {
       >
         {wallet.isConnected ? (
           <>
-            {wallet.usdcBalance === null
-              ? "—"
-              : displayBalance(wallet.usdcBalance, 2)}{" "}
-            USDC <ChevronDown aria-hidden />
+            <Usdc value={wallet.usdcBalance} compact />
+            <ChevronDown aria-hidden />
           </>
         ) : (
           "Connect Wallet"
@@ -98,7 +91,7 @@ export default function WalletMenu() {
               <strong>
                 {wallet.usdcBalance === null
                   ? "Balance unavailable"
-                  : `${displayBalance(wallet.usdcBalance, 7)} USDC`}
+                  : <Usdc value={wallet.usdcBalance} />}
               </strong>
             </div>
             <button

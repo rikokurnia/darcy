@@ -1528,3 +1528,9 @@ dialog .mono-logo {
   font-weight: 600;
   letter-spacing: 0;
 }
+
+.wallet .usdc-unit { font-size: 0.85em; }
+@media (max-width: 620px) {
+  .wallet .usdc-unit, .wallet .usdc-amount + svg { display: none; }
+  .wallet .usdc-amount { font-size: clamp(10px, 2.8vw, 13px); }
+}
