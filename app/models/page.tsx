@@ -279,6 +279,15 @@ export default function Catalog() {
       })
     : "";
 
+  const codexConfig = `model = "poolside/laguna-xs-2.1"
+model_provider = "darcy"
+
+[model_providers.darcy]
+name = "Darcy"
+base_url = "${origin}/v1"
+env_key = "DARCY_SESSION_TOKEN"
+wire_api = "responses"`;
+
   const curlSnippet = `curl ${endpoint} \\\n  -H "Authorization: Bearer ${issuedToken || "$DARCY_SESSION_TOKEN"}" \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify({
     model: model?.id || "nvidia/nemotron-3.5-lightning",
     messages: [{ role: "user", content: "Summarize Stellar Protocol 30 in one sentence." }],
@@ -640,11 +649,20 @@ export default function Catalog() {
                         </pre>
                       </details>
                       <details>
-                        <summary>OpenAI SDK / Claude Code / LangChain</summary>
+                        <summary>OpenAI Chat Completions SDK</summary>
                         <pre>
                           <CopyButton text={sdkSnippet} />
                           {sdkSnippet}
                         </pre>
+                      </details>
+                      <details>
+                        <summary>Codex CLI · Responses API</summary>
+                        <p>Issue a token that allows Laguna XS 2.1. Set DARCY_SESSION_TOKEN in your terminal and add this provider to your Codex configuration.</p>
+                        <pre>
+                          <CopyButton text={codexConfig} />
+                          {codexConfig}
+                        </pre>
+                        <p>Laguna XS 2.1 is a free upstream route when available. Codex runs tools on your machine using your local approval settings.</p>
                       </details>
                     </>
                   ) : (
