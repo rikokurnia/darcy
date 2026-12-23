@@ -514,7 +514,7 @@ export default function Catalog() {
                               </td>
                               <td>
                                 {r.rail}
-                                {liq ? ` · ~$${liq.estRefillFeeUsdc.toFixed(3)}` : ""}
+                                {liq ? ` · ~$${formatUsdc(liq.estRefillFeeUsdc)}` : ""}
                               </td>
                               <td className="route-status">
                                 {(isSelected || r.isFreeUpstream || (liq && !isLow)) && <CircleCheck />}
@@ -546,11 +546,11 @@ export default function Catalog() {
                       {model.openrouterBenchmark
                         ? ` · OpenRouter ref: ${
                             tokenScale === "1M"
-                              ? (
+                              ? formatUsdc(
                                   model.openrouterBenchmark.inputPerMillion +
                                   model.openrouterBenchmark.outputPerMillion
-                                ).toFixed(2)
-                              : model.openrouterBenchmark.estTotal1kIn1kOut.toFixed(6)
+                                )
+                              : formatUsdc(model.openrouterBenchmark.estTotal1kIn1kOut)
                           } USDC`
                         : ""}
                     </span>
@@ -673,8 +673,8 @@ export default function Catalog() {
                             <code>{c.tokenPrefix}</code>
                             <br />
                             <small>
-                              Cap {Number(c.sessionCapUsdc).toFixed(2)} USDC · Spent{" "}
-                              {Number(c.spentUsdc || 0).toFixed(4)} USDC
+                              Cap {formatUsdc(c.sessionCapUsdc)} USDC · Spent{" "}
+                              {formatUsdc(c.spentUsdc)} USDC
                               {c.spendYieldOnly ? " · Yield Only" : ""}
                               {c.revokedAt ? " · Revoked" : ""}
                             </small>
