@@ -1560,3 +1560,14 @@ dialog .mono-logo {
   border-radius: 50%;
 }
 .vault:has(.refresh-vault) { gap: 0.45rem; }
+
+.max-amount {
+  margin-left: 0.6rem;
+  border: 1px solid #c9ea7966;
+  border-radius: 1rem;
+  min-height: 28px;
+  padding: 0.1rem 0.7rem;
+  color: var(--lime);
+  font-weight: 600;
+  font-size: 0.84rem;
+}

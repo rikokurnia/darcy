@@ -137,6 +137,10 @@ export default function Vault() {
         setTxMessage("Use up to seven decimal places.");
         return;
       }
+      if (action === "deposit" && usdcBalance != null && amt > Number(usdcBalance)) {
+        setTxMessage("Amount exceeds the wallet balance.");
+        return;
+      }
       if (action === "withdraw" && amt > (summary?.withdrawableUsdc ?? 0)) {
         setTxMessage("Amount exceeds the withdrawable balance.");
         return;
@@ -205,6 +209,7 @@ export default function Vault() {
   const available = summary?.withdrawableUsdc != null ? summary.availableUsdc : null;
   const usageAvailable = wallet ? summary?.positionAvailable : summary?.historyAvailable;
   const yieldUsed = usageAvailable ? summary?.yieldUsedUsdc : null;
+  const formBalance = tab === "Deposit" ? usdcBalance : summary?.withdrawableUsdc;
   const claimableRefund = summary?.claimableRefundUsdc ?? 0;
   const receipts = summary?.receipts ?? [];
   const hasMatchingReceipts = receipts.some((receipt) =>
@@ -240,7 +245,7 @@ export default function Vault() {
           </button>
           <span role="status">Stellar Testnet · {loading ? "Updating balances…"
             : (wallet ? available == null : !pool) ? "Vault data unavailable. Refresh to retry."
-            : wallet ? "Vault total = principal + unused yield + refunds."
+            : wallet ? "Vault total includes principal, unused yield and refunds."
             : "Pool totals. Connect your wallet to see your balances."}</span>
         </div>
       </div>
@@ -405,7 +410,21 @@ export default function Vault() {
                   <>
                     <p>
                       {tab === "Deposit" ? "In wallet" : "Available to withdraw"}{" "}
-                      <strong><Usdc value={tab === "Deposit" ? usdcBalance : summary?.withdrawableUsdc} /></strong>
+                      <strong><Usdc value={formBalance} /></strong>
+                      {Number(formBalance) > 0 && (
+                        <button
+                          className="max-amount"
+                          aria-label={tab === "Deposit" ? "Use full wallet balance" : "Use full withdrawable balance"}
+                          disabled={txBusy}
+                          onClick={() => {
+                            setAmount(String(Number(formBalance)));
+                            setTxMessage("");
+                            setTxExplorerUrl("");
+                          }}
+                        >
+                          Max
+                        </button>
+                      )}
                     </p>
                     {tab === "Withdraw" && (
                       <p>Includes unused yield. Refunds are withdrawn separately. The payout depends on the share price at settlement.</p>
@@ -431,6 +450,7 @@ export default function Vault() {
                         min="0.0000001"
                         step="0.0000001"
                         inputMode="decimal"
+                        disabled={txBusy}
                         placeholder="0.00"
                         value={amount}
                         onChange={(e) => setAmount(e.target.value)}
