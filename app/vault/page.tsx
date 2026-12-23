@@ -5,6 +5,7 @@ import { Panel, Metrics, Select, Brand, ModelLogo } from "../ui";
 import { useWallet } from "../../lib/wallet/context";
 import { useNetwork } from "../../lib/network-context";
 import { resolveModelBrand } from "../../lib/model-logos";
+import { stellarContractUrl } from "../../lib/config";
 import { formatUsdc } from "../../lib/usdc";
 import { BlendMarkets } from "../blend-markets";
 import { Usdc } from "../usdc";
@@ -256,8 +257,11 @@ export default function Vault() {
             <RefreshCw aria-hidden />
           </button>
           <span role="status">{networkLabel} · {loading ? "Updating balances…"
-            : !summary?.vaultContractId ? `${networkLabel} vault contract pending deployment.`
             : (wallet ? available == null : !pool) ? "Vault data unavailable. Refresh to retry."
+            : isMainnet
+              ? wallet
+                ? "Live Blend V2 Mainnet Fixed Pool position (canonical Circle USDC)."
+                : "Live Blend V2 Mainnet Fixed Pool totals. Connect your wallet to supply or withdraw."
             : wallet ? "Vault total includes principal, unused yield and refunds."
             : "Pool totals. Connect your wallet to see your balances."}</span>
         </div>
@@ -281,9 +285,25 @@ export default function Vault() {
             <div className="yield-info">
               <strong>How yield works</strong>
               <p>
-                {isMainnet
-                  ? "Darcy spends yield before principal on inference. Mainnet Vault holds canonical Circle USDC (Blend V2 compatible)."
-                  : "Darcy spends yield before principal on inference. Deposits stay in the vault because Blend’s testnet pool uses a different USDC asset."}
+                {isMainnet ? (
+                  <>
+                    Mainnet deposits supply directly to the official{" "}
+                    <a
+                      className="tx-link"
+                      href={stellarContractUrl(
+                        summary?.vaultContractId || "CAJJZSGMMM3PD7N33TAPHGBUGTB43OC73HVIK2L2G6BNGGGYOSSYBXBD",
+                        "mainnet",
+                      )}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Blend V2 Fixed Pool <ExternalLink />
+                    </a>{" "}
+                    on Stellar Mainnet, earning continuous live USDC yield with instant withdrawal.
+                  </>
+                ) : (
+                  "Darcy spends yield before principal on inference. Deposits stay in the vault because Blend’s testnet pool uses a different USDC asset."
+                )}
               </p>
             </div>
             {claimableRefund > 0 && (
@@ -422,7 +442,7 @@ export default function Vault() {
                 {tab === "Deposit" && (
                   <p>
                     {isMainnet
-                      ? "Deposits real Circle Mainnet USDC into the Soroban Vault. Micro-cap mode active during live launch."
+                      ? "Supplies real Circle Mainnet USDC directly into Blend V2 Mainnet (Official Fixed Pool). Sign with Freighter or Varial."
                       : "No automatic Blend yield on testnet. Your share earns yield only from distributions funded after you deposit."}
                   </p>
                 )}
