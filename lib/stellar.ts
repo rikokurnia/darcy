@@ -15,7 +15,7 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import { STELLAR_CONFIG, getDeployedContracts } from "./config";
-import { sharesForWithdrawal, type VaultPool } from "./vault-shares";
+import { redemptionValue, sharesForWithdrawal, type VaultPool } from "./vault-shares";
 import { voucherPayload } from "./wallet/voucher-payload";
 
 const STROOPS_PER_USDC = 10_000_000n;
@@ -198,6 +198,9 @@ export async function readOnChainVaultState(walletAddress?: string) {
       ? {
           principal: stroopsToUsdc(userPos.principal ?? 0n),
           shares: stroopsToUsdc(userPos.shares ?? 0n),
+          redeemable: userPool && userPos.shares <= userPool.total_shares
+            ? stroopsToUsdc(redemptionValue(userPos.shares, userPool))
+            : null,
           yieldUsed: stroopsToUsdc(userPos.yield_used ?? 0n),
           claimableRefund: stroopsToUsdc(userPos.claimable_refund ?? 0n),
           availableYield: userYield === null ? null : stroopsToUsdc(userYield),

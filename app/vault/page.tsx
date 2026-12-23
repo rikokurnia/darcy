@@ -19,6 +19,7 @@ interface VaultSummary {
   accruedYieldUsdc: number;
   claimableRefundUsdc: number;
   availableUsdc: number;
+  withdrawableUsdc: number | null;
   yieldUsedUsdc: number;
   positionAvailable: boolean;
   yieldAvailable: boolean;
@@ -177,10 +178,16 @@ export default function Vault() {
     }
   }
 
+  useEffect(() => {
+    setAmount("");
+    setTxMessage("");
+    setTxExplorerUrl("");
+  }, [wallet, tab]);
+
   const pool = summary?.protocolUserPool;
   const principal = summary?.positionAvailable ? summary.principalUsdc : null;
   const accruedYield = summary?.yieldAvailable ? summary.accruedYieldUsdc : null;
-  const available = summary?.positionAvailable && summary.yieldAvailable ? summary.availableUsdc : null;
+  const available = summary?.withdrawableUsdc != null ? summary.availableUsdc : null;
   const usageAvailable = wallet ? summary?.positionAvailable : summary?.historyAvailable;
   const yieldUsed = usageAvailable ? summary?.yieldUsedUsdc : null;
   const claimableRefund = summary?.claimableRefundUsdc ?? 0;
@@ -382,9 +389,12 @@ export default function Vault() {
                 ) : (
                   <>
                     <p>
-                      {tab === "Deposit" ? "In wallet" : "Vault principal"}{" "}
-                      <strong><Usdc value={tab === "Deposit" ? usdcBalance : principal} /></strong>
+                      {tab === "Deposit" ? "In wallet" : "Available to withdraw"}{" "}
+                      <strong><Usdc value={tab === "Deposit" ? usdcBalance : summary?.withdrawableUsdc} /></strong>
                     </p>
+                    {tab === "Withdraw" && (
+                      <p>Includes unused yield. Refunds are withdrawn separately. The payout depends on the share price at settlement.</p>
+                    )}
                     {summary?.accountExists && !summary.hasUsdcTrustline && tab === "Deposit" && (
                       <div style={{ marginBottom: "0.8rem" }}>
                         <p>
@@ -403,8 +413,9 @@ export default function Vault() {
                       Amount (USDC){" "}
                       <input
                         type="number"
-                        min="0.000001"
-                        step="0.01"
+                        min="0.0000001"
+                        step="0.0000001"
+                        inputMode="decimal"
                         placeholder="0.00"
                         value={amount}
                         onChange={(e) => setAmount(e.target.value)}
@@ -413,7 +424,8 @@ export default function Vault() {
                     <div>
                       <button
                         className="lime"
-                        disabled={txBusy || !wallet}
+                        disabled={txBusy || (tab === "Withdraw" && !summary?.withdrawableUsdc)
+                          || (tab === "Deposit" && summary?.accountExists && !summary.hasUsdcTrustline)}
                         onClick={() =>
                           executeVaultAction(tab === "Deposit" ? "deposit" : "withdraw")
                         }
