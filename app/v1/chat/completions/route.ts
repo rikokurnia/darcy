@@ -292,6 +292,7 @@ export async function POST(req: NextRequest) {
       max_tokens: maxTokens,
       temperature: body?.temperature ?? 0.7,
       stream: streamRequested,
+      ...(body.tools?.length ? { tools: body.tools, tool_choice: body.tool_choice ?? "auto" } : {}),
     };
 
     const upstreamRes = await fetch("https://blockrun.ai/api/v1/chat/completions", {
@@ -431,8 +432,8 @@ export async function POST(req: NextRequest) {
     // 5b. Non-streaming JSON path
     const json = await upstreamRes.json();
     const usage = json?.usage || {};
-    const inTok = Number(usage.prompt_tokens || estInputTokens);
-    const outTok = Number(usage.completion_tokens || 32);
+    const inTok = Number(usage.prompt_tokens ?? estInputTokens);
+    const outTok = Number(usage.completion_tokens ?? 32);
     await recordReceipt(inTok, outTok, false);
 
     return NextResponse.json(
