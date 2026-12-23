@@ -173,6 +173,9 @@ export default function Vault() {
   const yieldUsed = wallet && !summary?.positionAvailable ? null : summary?.yieldUsedUsdc;
   const claimableRefund = summary?.claimableRefundUsdc ?? 0;
   const receipts = summary?.receipts ?? [];
+  const hasMatchingReceipts = receipts.some((receipt) =>
+    filter === "All clients" || receipt.clientType === filter
+  );
 
   return (
     <main aria-label="Vault">
@@ -181,10 +184,10 @@ export default function Vault() {
           items={wallet ? [
             { label: "Vault balance", value: <Usdc value={available} compact />, detail: "Includes yield & refunds" },
             { label: "Principal", value: <Usdc value={principal} compact />, detail: "Remaining deposits" },
-            { label: "Unused yield", value: <Usdc value={accruedYield} compact />, detail: "For inference first" },
+            { label: "Unused yield", value: <Usdc value={accruedYield} compact />, detail: "Used before principal" },
             { label: "Wallet balance", value: <Usdc value={usdcBalance} compact />, detail: "Outside the vault" },
           ] : [
-            { label: "Pool principal", value: <Usdc value={pool?.totalPrincipal} compact />, detail: "All user deposits" },
+            { label: "Pool principal", value: <Usdc value={pool?.totalPrincipal} compact />, detail: "Across all accounts" },
             { label: "Yield funded", value: <Usdc value={pool?.totalYieldAccrued} compact />, detail: "All time" },
             { label: "Unused yield", value: <Usdc value={pool?.totalYieldAvailable} compact />, detail: "Across all accounts" },
           ]}
@@ -192,7 +195,7 @@ export default function Vault() {
         <small className="hero-note" role="status">
           Stellar Testnet · {loading ? "Updating balances…"
             : (wallet ? available == null : !pool) ? "Vault data unavailable. Refresh to retry."
-            : wallet ? "Yield is credited only when the pool is funded."
+            : wallet ? "New deposits qualify for future yield distributions."
             : "Pool totals. Connect your wallet to see your balances."}
         </small>
       </div>
@@ -205,7 +208,7 @@ export default function Vault() {
         <div className="split sessions">
           <aside>
             <h2>Yield usage</h2>
-            <h1><Usdc value={yieldUsed} compact /></h1>
+            <h1><Usdc value={yieldUsed} /></h1>
             <span>{wallet ? "Applied to inference" : "In recent public receipts"}</span>
             <YieldChart
               receipts={receipts}
@@ -213,7 +216,7 @@ export default function Vault() {
             />
             <div className="yield-info">
               <strong>How yield works</strong>
-              <p>Darcy uses credited yield before principal for inference. Deposits stay in the vault. Blend’s testnet pool uses a different USDC asset.</p>
+              <p>Darcy spends yield before principal on inference. Deposits stay in the vault because Blend’s testnet pool uses a different USDC asset.</p>
             </div>
             {claimableRefund > 0 && (
               <div style={{ marginTop: "1rem", fontSize: "0.88em" }}>
@@ -260,11 +263,14 @@ export default function Vault() {
                   />
                 </div>
                 <div className="scroll">
-                  {receipts.length === 0 ? (
+                  {!hasMatchingReceipts ? (
                     <p style={{ padding: "1rem 0" }}>
                       {loading
-                        ? "Loading live receipts from Neon Postgres…"
-                        : "No settled sessions yet for this wallet. Issue a scoped credential in Models → API Setup and call /v1/chat/completions."}
+                        ? "Loading receipts…"
+                        : !summary ? "Receipts unavailable. Refresh to retry."
+                        : filter !== "All clients" ? "No recent receipts for this client type."
+                        : wallet ? "No sessions yet. Create an API credential in Models to get started."
+                        : "No public receipts yet."}
                     </p>
                   ) : (
                     <table>
@@ -355,7 +361,7 @@ export default function Vault() {
               <div className="setup" key={tab}>
                 <h2>{tab} Circle Testnet USDC</h2>
                 {tab === "Deposit" && (
-                  <p>Deposits do not earn automatic Blend yield. Yield is credited only when the testnet pool receives a distribution.</p>
+                  <p>No automatic Blend yield on testnet. Your share earns yield only from distributions funded after you deposit.</p>
                 )}
                 {!wallet ? (
                   <p>Connect your Stellar Testnet wallet to continue.</p>

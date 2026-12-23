@@ -1520,3 +1520,13 @@ dialog .mono-logo {
   .catalog-panel .catalog-list { max-height: none; }
   .filters input { min-width: 0; }
 }
+
+.sessions .setup input::placeholder { color: #b7d4ce; }
+.sessions aside h1 { font-size: clamp(1.15rem, 1.8vw, 1.65rem); }
+@media (min-width: 801px) and (max-width: 1130px) {
+  .sessions aside .usdc-unit { display: none; }
+}
+@media (max-width: 800px) {
+  .sessions:has(.setup) article { order: -1; }
+  .sessions .setup { margin-bottom: 0.5rem; }
+}
