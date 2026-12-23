@@ -11,6 +11,8 @@ import {
   verifyVoucherEd25519,
 } from "../../../../lib/stellar";
 import { resolveModelBrand } from "../../../../lib/model-logos";
+import { parseNetwork } from "../../../../lib/config";
+import { fetchWithBaseX402, MAX_X402_MICRO_USDC } from "../../../../lib/x402";
 
 export const dynamic = "force-dynamic";
 
@@ -123,8 +125,10 @@ export async function POST(req: NextRequest) {
       if (filtered.length > 0) eligibleRoutes = filtered;
     }
 
+    const credNetwork = parseNetwork(cred.network);
+
     // 2. Policy-linked pre-output auto-failover check against live darcy-policy
-    const policy = await readOnChainPolicyState();
+    const policy = await readOnChainPolicyState(credNetwork);
     let failoverFrom: string | null = null;
     let selectedRoute = eligibleRoutes[0] || {
       provider: "BlockRun" as const,
@@ -183,7 +187,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Enforce Spend Yield Only before inference
-    const vaultState = await readOnChainVaultState(cred.walletAddress);
+    const vaultState = await readOnChainVaultState(cred.walletAddress, credNetwork);
     const availableUserYield = vaultState?.userPosition?.availableYield ?? 0;
     if (cred.spendYieldOnly && estProviderCost > availableUserYield) {
       return NextResponse.json(
@@ -284,8 +288,21 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 4. Execute REAL live LLM inference via BlockRun's verified keyless open-weight endpoint
-    const upstreamModel = pickUpstreamFreeModel(selectedRoute.providerModelId);
+    // 4. Execute REAL live LLM inference via BlockRun.
+    // On Mainnet, if the user chose a paid model and the Base Mainnet x402 relayer key is configured,
+    // settle the upstream HTTP 402 invoice natively in Base Mainnet USDC (strictly micro-capped).
+    // On Testnet (or for keyless free models), route to verified keyless open-weight models directly.
+    const mainnetX402Key = process.env.MAINNET_EVM_RELAYER_PRIVATE_KEY || "";
+    const usePaidMainnetX402 =
+      credNetwork === "mainnet" &&
+      !selectedRoute.isFreeUpstream &&
+      selectedRoute.provider === "BlockRun" &&
+      Boolean(mainnetX402Key);
+
+    const upstreamModel = usePaidMainnetX402
+      ? selectedRoute.providerModelId
+      : pickUpstreamFreeModel(selectedRoute.providerModelId);
+
     const upstreamPayload = {
       model: upstreamModel,
       messages,
@@ -295,26 +312,43 @@ export async function POST(req: NextRequest) {
       ...(body.tools?.length ? { tools: body.tools, tool_choice: body.tool_choice ?? "auto" } : {}),
     };
 
-    const upstreamRes = await fetch("https://blockrun.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "User-Agent": "Darcy-MPP-Gateway/1.2",
-      },
-      body: JSON.stringify(upstreamPayload),
-      signal: AbortSignal.timeout(45000),
-    });
+    const maxCapMicro = BigInt(
+      Math.max(1_000, Math.min(Number(MAX_X402_MICRO_USDC), Math.floor(remainingCap * 1e6))),
+    );
+
+    const { response: upstreamRes, x402PaidUsdc, x402TxHash, x402Error } = usePaidMainnetX402
+      ? await fetchWithBaseX402({
+          url: "https://blockrun.ai/api/v1/chat/completions",
+          payload: upstreamPayload,
+          privateKeyHex: mainnetX402Key,
+          maxMicroUsdc: maxCapMicro,
+          timeoutMs: 45_000,
+        })
+      : {
+          response: await fetch("https://blockrun.ai/api/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "User-Agent": "Darcy-MPP-Gateway/1.2",
+            },
+            body: JSON.stringify(upstreamPayload),
+            signal: AbortSignal.timeout(45_000),
+          }),
+          x402PaidUsdc: 0,
+          x402TxHash: undefined,
+          x402Error: undefined,
+        };
 
     if (!upstreamRes.ok) {
       const errText = await upstreamRes.text();
       return NextResponse.json(
         {
           error: {
-            message: `Upstream provider returned HTTP ${upstreamRes.status}`,
+            message: x402Error || `Upstream provider returned HTTP ${upstreamRes.status}`,
             upstream: errText.slice(0, 300),
           },
         },
-        { status: 502 },
+        { status: upstreamRes.status === 402 ? 402 : 502 },
       );
     }
 
@@ -323,11 +357,13 @@ export async function POST(req: NextRequest) {
     const brand = resolveModelBrand(requestedModel, matchedModel?.name);
 
     async function recordReceipt(inTok: number, outTok: number, interrupted = false) {
-      // 0% inference markup; if route is free upstream, provider cost is 0.0000000 USDC
-      const providerCost = selectedRoute.isFreeUpstream
-        ? 0
-        : (inTok * selectedRoute.inputPerMillion + outTok * selectedRoute.outputPerMillion) /
-          1_000_000;
+      // 0% inference markup; if x402 settled a paid mainnet invoice, record exact paid USDC
+      const providerCost = x402PaidUsdc > 0
+        ? x402PaidUsdc
+        : selectedRoute.isFreeUpstream
+          ? 0
+          : (inTok * selectedRoute.inputPerMillion + outTok * selectedRoute.outputPerMillion) /
+            1_000_000;
       const grossRoute = 0; // Pre-funded batch refill amortized cost
       const operatorSubsidy = 0;
       const netRoute = Math.max(0, grossRoute - operatorSubsidy);
@@ -338,6 +374,7 @@ export async function POST(req: NextRequest) {
 
       await db.insert(receipts).values({
         id: receiptId,
+        network: credNetwork,
         sessionId,
         walletAddress: cred.walletAddress,
         clientLabel: cred.label,
@@ -359,6 +396,8 @@ export async function POST(req: NextRequest) {
         refundUsdc: "0.0000000",
         refundStatus: "none",
         rhizoDeltaUsdc: (rhizoCost - totalCharged).toFixed(7),
+        settleTxHash: x402TxHash || null,
+        explorerUrl: x402TxHash ? `https://basescan.org/tx/${x402TxHash}` : null,
         failoverFrom,
         status: interrupted ? "Interrupted" : "Settled",
       });
@@ -371,12 +410,15 @@ export async function POST(req: NextRequest) {
     }
 
     const commonHeaders: Record<string, string> = {
+      "X-Darcy-Network": credNetwork,
       "X-Darcy-Receipt-Id": receiptId,
       "X-Darcy-Session-Id": sessionId,
       "X-Darcy-Provider": selectedRoute.provider,
       "X-Darcy-Chain": selectedRoute.chain,
       "X-Darcy-Upstream-Model": upstreamModel,
       "X-Darcy-Markup-Percent": "0",
+      ...(x402PaidUsdc > 0 ? { "X-Darcy-X402-Paid-Usdc": x402PaidUsdc.toFixed(6) } : {}),
+      ...(x402TxHash ? { "X-Darcy-X402-Tx": x402TxHash } : {}),
     };
     if (failoverFrom) {
       commonHeaders["X-Darcy-Failover-From"] = failoverFrom;
