@@ -53,8 +53,11 @@ export async function GET(req: NextRequest) {
       ]);
     }
 
+    const isProtocolNativeMainnet = network === "mainnet" && !contracts.vaultContractId;
+
     return NextResponse.json({
       network: cfg.network,
+      architecture: isProtocolNativeMainnet ? "protocol-native" : "custom-soroban",
       protocol: "Protocol 30 (Bell)",
       asset: {
         code: cfg.usdcCode,
@@ -63,22 +66,30 @@ export async function GET(req: NextRequest) {
       },
       contracts: {
         vault: {
-          id: contracts.vaultContractId || null,
-          explorerUrl: contracts.vaultContractId
-            ? stellarContractUrl(contracts.vaultContractId, network)
-            : null,
+          id: contracts.vaultContractId || (isProtocolNativeMainnet ? cfg.blendPool : null),
+          explorerUrl:
+            contracts.vaultContractId || isProtocolNativeMainnet
+              ? stellarContractUrl(contracts.vaultContractId || cfg.blendPool, network)
+              : null,
         },
         channel: {
-          id: contracts.channelContractId || null,
-          explorerUrl: contracts.channelContractId
-            ? stellarContractUrl(contracts.channelContractId, network)
-            : null,
+          id: contracts.channelContractId || (isProtocolNativeMainnet ? cfg.usdcSac : null),
+          explorerUrl:
+            contracts.channelContractId || isProtocolNativeMainnet
+              ? stellarContractUrl(contracts.channelContractId || cfg.usdcSac, network)
+              : null,
         },
         policy: {
-          id: contracts.policyContractId || null,
+          id:
+            contracts.policyContractId ||
+            (isProtocolNativeMainnet ? "server-enforced-policy-engine" : null),
           explorerUrl: contracts.policyContractId
             ? stellarContractUrl(contracts.policyContractId, network)
             : null,
+        },
+        cctp: {
+          id: cfg.cctpTokenMessengerMinter,
+          explorerUrl: stellarContractUrl(cfg.cctpTokenMessengerMinter, network),
         },
         gmp: {
           id: contracts.gmpContractId || null,
