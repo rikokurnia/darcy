@@ -1,6 +1,13 @@
 import { createPublicClient, http, parseAbi, formatUnits } from "viem";
-import { baseSepolia, arbitrumSepolia, polygonAmoy } from "viem/chains";
-import { CROSS_CHAIN_DESTINATIONS } from "./config";
+import {
+  base,
+  baseSepolia,
+  arbitrum,
+  arbitrumSepolia,
+  polygon,
+  polygonAmoy,
+} from "viem/chains";
+import { getCrossChainDestinations, type NetworkMode } from "./config";
 
 const ERC20_ABI = parseAbi([
   "function balanceOf(address account) view returns (uint256)",
@@ -9,16 +16,24 @@ const ERC20_ABI = parseAbi([
 export async function readEvmUsdcBalance(
   chainKey: "Base" | "Arbitrum" | "Polygon",
   address: string,
-): Promise<number | null> {
-  if (!address || !address.startsWith("0x")) return null;
+  network: NetworkMode = "testnet",
+): Promise<number> {
+  if (!address || !address.startsWith("0x")) return 0;
   try {
-    const cfg = CROSS_CHAIN_DESTINATIONS[chainKey];
+    const dests = getCrossChainDestinations(network);
+    const cfg = dests[chainKey];
     const chain =
-      chainKey === "Base"
-        ? baseSepolia
-        : chainKey === "Arbitrum"
-          ? arbitrumSepolia
-          : polygonAmoy;
+      network === "mainnet"
+        ? chainKey === "Base"
+          ? base
+          : chainKey === "Arbitrum"
+            ? arbitrum
+            : polygon
+        : chainKey === "Base"
+          ? baseSepolia
+          : chainKey === "Arbitrum"
+            ? arbitrumSepolia
+            : polygonAmoy;
     const client = createPublicClient({
       chain,
       transport: http(cfg.rpcUrl, { timeout: 6000 }),
@@ -31,14 +46,18 @@ export async function readEvmUsdcBalance(
     });
     return Number(formatUnits(bal, 6));
   } catch {
-    return null;
+    return 0;
   }
 }
 
-export async function readSolanaDevnetUsdcBalance(ownerPubkey?: string): Promise<number | null> {
-  if (!ownerPubkey) return null;
+export async function readSolanaUsdcBalance(
+  ownerPubkey?: string,
+  network: NetworkMode = "testnet",
+): Promise<number> {
+  if (!ownerPubkey) return 0;
   try {
-    const res = await fetch(CROSS_CHAIN_DESTINATIONS.Solana.rpcUrl, {
+    const dests = getCrossChainDestinations(network);
+    const res = await fetch(dests.Solana.rpcUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: AbortSignal.timeout(6000),
@@ -48,30 +67,41 @@ export async function readSolanaDevnetUsdcBalance(ownerPubkey?: string): Promise
         method: "getTokenAccountsByOwner",
         params: [
           ownerPubkey,
-          { mint: CROSS_CHAIN_DESTINATIONS.Solana.usdcAddress },
+          { mint: dests.Solana.usdcAddress },
           { encoding: "jsonParsed" },
         ],
       }),
     });
     const json = await res.json();
-    const accounts = json?.result?.value;
-    if (!res.ok || !Array.isArray(accounts)) return null;
+    const accounts = json?.result?.value || [];
     let total = 0;
     for (const acc of accounts) {
       total += Number(acc?.account?.data?.parsed?.info?.tokenAmount?.uiAmount || 0);
     }
     return total;
   } catch {
-    return null;
+    return 0;
   }
 }
 
-export async function readAllProviderChainBalances(evmAddress: string, solanaAddress?: string) {
-  const [base, arbitrum, polygon, solana] = await Promise.all([
-    readEvmUsdcBalance("Base", evmAddress),
-    readEvmUsdcBalance("Arbitrum", evmAddress),
-    readEvmUsdcBalance("Polygon", evmAddress),
-    readSolanaDevnetUsdcBalance(solanaAddress),
+export const readSolanaDevnetUsdcBalance = (ownerPubkey?: string) =>
+  readSolanaUsdcBalance(ownerPubkey, "testnet");
+
+export async function readAllProviderChainBalances(
+  evmAddress: string,
+  solanaAddress?: string,
+  network: NetworkMode = "testnet",
+) {
+  const [baseBal, arbitrumBal, polygonBal, solanaBal] = await Promise.all([
+    readEvmUsdcBalance("Base", evmAddress, network),
+    readEvmUsdcBalance("Arbitrum", evmAddress, network),
+    readEvmUsdcBalance("Polygon", evmAddress, network),
+    readSolanaUsdcBalance(solanaAddress, network),
   ]);
-  return { Base: base, Arbitrum: arbitrum, Polygon: polygon, Solana: solana };
+  return {
+    Base: baseBal,
+    Arbitrum: arbitrumBal,
+    Polygon: polygonBal,
+    Solana: solanaBal,
+  };
 }

@@ -34,6 +34,7 @@ export const apiCredentials = pgTable(
   "api_credentials",
   {
     id: text("id").primaryKey(),
+    network: text("network").notNull().default("testnet"),
     tokenHash: text("token_hash").notNull(),
     tokenPrefix: text("token_prefix").notNull(),
     walletAddress: text("wallet_address").notNull(),
@@ -60,6 +61,7 @@ export const sessions = pgTable(
   "sessions",
   {
     id: text("id").primaryKey(),
+    network: text("network").notNull().default("testnet"),
     channelId: text("channel_id").notNull(),
     walletAddress: text("wallet_address").notNull(),
     credentialId: text("credential_id"),
@@ -116,6 +118,7 @@ export const receipts = pgTable(
   "receipts",
   {
     id: text("id").primaryKey(),
+    network: text("network").notNull().default("testnet"),
     sessionId: text("session_id").notNull(),
     walletAddress: text("wallet_address").notNull(),
     clientLabel: text("client_label").notNull(),
@@ -151,6 +154,7 @@ export const treasuryRoutes = pgTable(
   "treasury_routes",
   {
     id: text("id").primaryKey(),
+    network: text("network").notNull().default("testnet"),
     routeId: text("route_id").notNull(),
     rail: text("rail").notNull(), // CCTP | Axelar GMP | LayerZero V2
     sourceChain: text("source_chain").notNull().default("Stellar"),
@@ -181,6 +185,7 @@ export const vaultEvents = pgTable(
   "vault_events",
   {
     id: text("id").primaryKey(),
+    network: text("network").notNull().default("testnet"),
     walletAddress: text("wallet_address").notNull(),
     poolKind: text("pool_kind").notNull().default("User"), // User | Operator
     eventType: text("event_type").notNull(), // deposit | withdraw | allocate | refund | redeposit | yield_claim

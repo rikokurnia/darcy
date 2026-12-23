@@ -5,7 +5,6 @@ import {
   Contract,
   Horizon,
   Keypair,
-  Networks,
   Operation,
   StrKey,
   TransactionBuilder,
@@ -14,7 +13,11 @@ import {
   rpc,
   xdr,
 } from "@stellar/stellar-sdk";
-import { STELLAR_CONFIG, getDeployedContracts } from "./config";
+import {
+  getDeployedContracts,
+  getStellarConfig,
+  type NetworkMode,
+} from "./config";
 import { redemptionValue, sharesForWithdrawal, type VaultPool } from "./vault-shares";
 import { voucherPayload } from "./wallet/voucher-payload";
 
@@ -31,12 +34,12 @@ export function usdcToStroops(usdc: number | string): bigint {
   return BigInt(Math.round(n * 10_000_000));
 }
 
-export function getRpcServer() {
-  return new rpc.Server(STELLAR_CONFIG.rpcUrl);
+export function getRpcServer(network: NetworkMode = "testnet") {
+  return new rpc.Server(getStellarConfig(network).rpcUrl);
 }
 
-export function getHorizonServer() {
-  return new Horizon.Server(STELLAR_CONFIG.horizonUrl);
+export function getHorizonServer(network: NetworkMode = "testnet") {
+  return new Horizon.Server(getStellarConfig(network).horizonUrl);
 }
 
 /**
@@ -92,19 +95,23 @@ export function verifyVoucherEd25519(
   }
 }
 
-export async function getWalletCircleUsdcBalance(stellarAddress: string): Promise<{
+export async function getWalletCircleUsdcBalance(
+  stellarAddress: string,
+  network: NetworkMode = "testnet",
+): Promise<{
   usdc: number;
   hasTrustline: boolean;
   exists: boolean;
 }> {
   try {
-    const horizon = getHorizonServer();
+    const cfg = getStellarConfig(network);
+    const horizon = getHorizonServer(network);
     const acc = await horizon.loadAccount(stellarAddress);
     const usdcBal = acc.balances.find(
       (b: any) =>
         b.asset_type !== "native" &&
-        b.asset_code === STELLAR_CONFIG.usdcCode &&
-        b.asset_issuer === STELLAR_CONFIG.usdcIssuer,
+        b.asset_code === cfg.usdcCode &&
+        b.asset_issuer === cfg.usdcIssuer,
     ) as any;
     return {
       usdc: usdcBal ? Number(usdcBal.balance) : 0,
@@ -120,19 +127,23 @@ export async function simulateReadContract<T = any>(
   contractId: string,
   method: string,
   args: xdr.ScVal[] = [],
+  network: NetworkMode = "testnet",
 ): Promise<T | null> {
   if (!contractId) return null;
   try {
-    const server = getRpcServer();
-    // Use operator or dummy funded account for simulation
+    const cfg = getStellarConfig(network);
+    const contracts = getDeployedContracts(network);
+    const server = getRpcServer(network);
     const sourcePub =
-      process.env.NEXT_PUBLIC_OPERATOR_STELLAR_ADDRESS ||
-      "GCRU35NCCGPOLDNEKTFDCAUFYL6B4E5WHBHFZNP5SHPMH7N77PL7CT3X";
+      contracts.operatorAddress ||
+      (network === "mainnet"
+        ? "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
+        : "GCRU35NCCGPOLDNEKTFDCAUFYL6B4E5WHBHFZNP5SHPMH7N77PL7CT3X");
     const sourceAcc = await server.getAccount(sourcePub);
     const contract = new Contract(contractId);
     const tx = new TransactionBuilder(sourceAcc, {
       fee: "100",
-      networkPassphrase: STELLAR_CONFIG.networkPassphrase,
+      networkPassphrase: cfg.networkPassphrase,
     })
       .addOperation(contract.call(method, ...args))
       .setTimeout(30)
@@ -148,8 +159,11 @@ export async function simulateReadContract<T = any>(
   }
 }
 
-export async function readOnChainVaultState(walletAddress?: string) {
-  const { vaultContractId } = getDeployedContracts();
+export async function readOnChainVaultState(
+  walletAddress?: string,
+  network: NetworkMode = "testnet",
+) {
+  const { vaultContractId } = getDeployedContracts(network);
   if (!vaultContractId) {
     return null;
   }
@@ -157,20 +171,26 @@ export async function readOnChainVaultState(walletAddress?: string) {
   const [userPool, operatorPool, apyBps, userPos, userYield] = await Promise.all([
     simulateReadContract(vaultContractId, "get_pool_state", [
       nativeToScVal(0, { type: "u32" }),
-    ]),
+    ], network),
     simulateReadContract(vaultContractId, "get_pool_state", [
       nativeToScVal(1, { type: "u32" }),
-    ]),
-    simulateReadContract<number>(vaultContractId, "get_apy_bps", []),
+    ], network),
+    simulateReadContract<number>(vaultContractId, "get_apy_bps", [], network),
     walletAddress
-      ? simulateReadContract(vaultContractId, "get_user_position", [
-          new Address(walletAddress).toScVal(),
-        ])
+      ? simulateReadContract(
+          vaultContractId,
+          "get_user_position",
+          [new Address(walletAddress).toScVal()],
+          network,
+        )
       : Promise.resolve(null),
     walletAddress
-      ? simulateReadContract<bigint>(vaultContractId, "get_user_available_yield", [
-          new Address(walletAddress).toScVal(),
-        ])
+      ? simulateReadContract<bigint>(
+          vaultContractId,
+          "get_user_available_yield",
+          [new Address(walletAddress).toScVal()],
+          network,
+        )
       : Promise.resolve(0n),
   ]);
 
@@ -209,15 +229,19 @@ export async function readOnChainVaultState(walletAddress?: string) {
   };
 }
 
-export async function readOnChainPolicyState() {
-  const { policyContractId } = getDeployedContracts();
+export async function readOnChainPolicyState(network: NetworkMode = "testnet") {
+  const { policyContractId } = getDeployedContracts(network);
   if (!policyContractId) return null;
+  const cfgNet = getStellarConfig(network);
 
   const [cfg, contractUsdc] = await Promise.all([
-    simulateReadContract(policyContractId, "get_policy", []),
-    simulateReadContract<bigint>(STELLAR_CONFIG.usdcSac, "balance", [
-      new Address(policyContractId).toScVal(),
-    ]),
+    simulateReadContract(policyContractId, "get_policy", [], network),
+    simulateReadContract<bigint>(
+      cfgNet.usdcSac,
+      "balance",
+      [new Address(policyContractId).toScVal()],
+      network,
+    ),
   ]);
 
   if (!cfg) return null;
@@ -241,25 +265,28 @@ export async function prepareVaultTransactionXdr(params: {
   walletAddress: string;
   action: "deposit" | "withdraw" | "withdraw_refund" | "redeposit_refund" | "trustline";
   amountUsdc?: number;
+  network?: NetworkMode;
 }) {
-  const { vaultContractId } = getDeployedContracts();
-  const server = getRpcServer();
+  const network = params.network || "testnet";
+  const cfg = getStellarConfig(network);
+  const { vaultContractId } = getDeployedContracts(network);
+  const server = getRpcServer(network);
   const sourceAcc = await server.getAccount(params.walletAddress);
 
   if (params.action === "trustline") {
-    const circleUsdc = new Asset(STELLAR_CONFIG.usdcCode, STELLAR_CONFIG.usdcIssuer);
+    const circleUsdc = new Asset(cfg.usdcCode, cfg.usdcIssuer);
     const tx = new TransactionBuilder(sourceAcc, {
       fee: "100000",
-      networkPassphrase: STELLAR_CONFIG.networkPassphrase,
+      networkPassphrase: cfg.networkPassphrase,
     })
       .addOperation(Operation.changeTrust({ asset: circleUsdc }))
       .setTimeout(180)
       .build();
-    return { xdr: tx.toXDR(), networkPassphrase: STELLAR_CONFIG.networkPassphrase };
+    return { xdr: tx.toXDR(), networkPassphrase: cfg.networkPassphrase };
   }
 
   if (!vaultContractId) {
-    throw new Error("Darcy Vault contract is not deployed yet");
+    throw new Error(`Darcy Vault contract is not deployed on ${cfg.label} yet`);
   }
 
   const contract = new Contract(vaultContractId);
@@ -272,8 +299,8 @@ export async function prepareVaultTransactionXdr(params: {
     op = contract.call("deposit", ownerVal, userPoolVal, nativeToScVal(amt, { type: "i128" }));
   } else if (params.action === "withdraw") {
     const [pool, position] = await Promise.all([
-      simulateReadContract<VaultPool>(vaultContractId, "get_pool_state", [userPoolVal]),
-      simulateReadContract<{ shares: bigint }>(vaultContractId, "get_user_position", [ownerVal]),
+      simulateReadContract<VaultPool>(vaultContractId, "get_pool_state", [userPoolVal], network),
+      simulateReadContract<{ shares: bigint }>(vaultContractId, "get_user_position", [ownerVal], network),
     ]);
     if (!pool || !position) throw new Error("Could not verify the current share price. Refresh and retry.");
     const shares = sharesForWithdrawal(usdcToStroops(params.amountUsdc || 0), position.shares, pool);
@@ -287,14 +314,14 @@ export async function prepareVaultTransactionXdr(params: {
 
   const rawTx = new TransactionBuilder(sourceAcc, {
     fee: "100000",
-    networkPassphrase: STELLAR_CONFIG.networkPassphrase,
+    networkPassphrase: cfg.networkPassphrase,
   })
     .addOperation(op)
     .setTimeout(180)
     .build();
 
   const prepared = await server.prepareTransaction(rawTx);
-  return { xdr: prepared.toXDR(), networkPassphrase: STELLAR_CONFIG.networkPassphrase };
+  return { xdr: prepared.toXDR(), networkPassphrase: cfg.networkPassphrase };
 }
 
 export function hashApiToken(rawToken: string): string {
