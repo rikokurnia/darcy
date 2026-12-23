@@ -1,5 +1,6 @@
 "use client";
 
+import { formatUsdc } from "../../lib/usdc";
 import { useId, useState } from "react";
 
 type Receipt = { createdAt: string; userYieldUsedUsdc: string };
@@ -87,7 +88,7 @@ export default function YieldChart({
         aria-labelledby={`${id}-caption ${id}-summary`}
       >
         <title id={`${id}-summary`}>
-          {`${total.toFixed(7)} USDC applied to inference. ${firstDate}${firstDay === lastDay ? "" : ` to ${lastDate}`}, UTC.`}
+          {`${formatUsdc(total)} USDC applied to inference. ${firstDate}${firstDay === lastDay ? "" : ` to ${lastDate}`}, UTC.`}
         </title>
         <defs>
           <pattern
@@ -128,7 +129,7 @@ export default function YieldChart({
                 onFocus={() => setHoveredDate(point.date)}
                 tabIndex={0}
               >
-                <title>{`${dateLabel.format(point.date * day)}: +${point.amount.toFixed(7)} USDC (${point.total.toFixed(7)} USDC cumulative)`}</title>
+                <title>{`${dateLabel.format(point.date * day)}: +${formatUsdc(point.amount)} USDC (${formatUsdc(point.total)} USDC cumulative)`}</title>
               </circle>
               <circle
                 cx={point.x}
@@ -145,7 +146,7 @@ export default function YieldChart({
       <div className="yield-tooltip" role="status" aria-live="polite">
         <strong>{dateLabel.format(activePoint.date * day)}</strong>
         <span>
-          +{activePoint.amount.toFixed(6)} USDC · Total {activePoint.total.toFixed(6)} USDC
+          +{formatUsdc(activePoint.amount)} USDC · Total {formatUsdc(activePoint.total)} USDC
         </span>
       </div>
       <div className="yield-chart-dates" aria-hidden="true">
@@ -158,7 +159,7 @@ export default function YieldChart({
           {points.map(({ date, amount }) => (
             <div key={date}>
               <dt>{dateLabel.format(date * day)}</dt>
-              <dd>{amount.toFixed(7)} USDC</dd>
+              <dd>{formatUsdc(amount)} USDC</dd>
             </div>
           ))}
         </dl>

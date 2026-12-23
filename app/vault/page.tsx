@@ -4,6 +4,7 @@ import { ChevronDown, ExternalLink, RefreshCw } from "lucide-react";
 import { Panel, Metrics, Select, Brand, ModelLogo } from "../ui";
 import { useWallet } from "../../lib/wallet/context";
 import { resolveModelBrand } from "../../lib/model-logos";
+import { formatUsdc } from "../../lib/usdc";
 import { Usdc } from "../usdc";
 import YieldChart from "./yield-chart";
 
@@ -216,7 +217,7 @@ export default function Vault() {
             </div>
             {claimableRefund > 0 && (
               <div style={{ marginTop: "1rem", fontSize: "0.88em" }}>
-                <strong>Claimable refund: {claimableRefund.toFixed(6)} USDC</strong>
+                <strong>Claimable refund: {formatUsdc(claimableRefund)} USDC</strong>
                 <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.5rem", flexWrap: "wrap" }}>
                   <button
                     className="lime"
@@ -302,7 +303,7 @@ export default function Vault() {
                                 <td>
                                   <Brand name={r.provider} /> · <Brand name={r.chain} />
                                 </td>
-                                <td>{Number(r.totalChargedUsdc).toFixed(6)} USDC</td>
+                                <td>{formatUsdc(r.totalChargedUsdc)} USDC</td>
                                 <td>
                                   <span className="badge">{r.status}</span>
                                 </td>
@@ -320,11 +321,11 @@ export default function Vault() {
                                   <td colSpan={6} style={{ whiteSpace: "normal", lineHeight: 1.6 }}>
                                     <strong>{r.clientType === "Apps" ? "App" : "Agent"}</strong> ·{" "}
                                     {r.inputTokens} in / {r.outputTokens} out tokens · Provider cost{" "}
-                                    {Number(r.providerCostUsdc).toFixed(6)} USDC · Net route fee{" "}
-                                    {Number(r.netRouteCostUsdc).toFixed(6)} USDC · Yield used{" "}
-                                    {Number(r.userYieldUsedUsdc).toFixed(6)} USDC · Principal{" "}
-                                    {Number(r.principalUsedUsdc).toFixed(6)} USDC · Refund{" "}
-                                    {Number(r.refundUsdc).toFixed(6)} USDC ({r.refundStatus})
+                                    {formatUsdc(r.providerCostUsdc)} USDC · Net route fee{" "}
+                                    {formatUsdc(r.netRouteCostUsdc)} USDC · Yield used{" "}
+                                    {formatUsdc(r.userYieldUsedUsdc)} USDC · Principal{" "}
+                                    {formatUsdc(r.principalUsedUsdc)} USDC · Refund{" "}
+                                    {formatUsdc(r.refundUsdc)} USDC ({r.refundStatus})
                                     {r.failoverFrom ? ` · Auto-failover from ${r.failoverFrom}` : ""}
                                     {r.explorerUrl && (
                                       <>
@@ -424,7 +425,7 @@ export default function Vault() {
                     {summary.events.map((ev) => (
                       <div className="cred-row" key={ev.id}>
                         <span>
-                          {ev.eventType} · {Number(ev.amountUsdc).toFixed(4)} USDC ({ev.status})
+                          {ev.eventType} · {formatUsdc(ev.amountUsdc)} USDC ({ev.status})
                         </span>
                         {ev.explorerUrl && (
                           <a
