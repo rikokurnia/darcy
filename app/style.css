@@ -10,7 +10,7 @@
   --content-width: 1320px;
   --pad: max(clamp(22px, 3.6vw, 56px), calc((100% - var(--content-width)) / 2));
   --bar: 68px;
-  --top: clamp(150px, 12vw, 182px);
+  --top: clamp(182px, 13vw, 200px);
   --radius: clamp(24px, 2.4vw, 36px);
   font:
     0.9375rem/1.45 "Inter Variable",
@@ -82,7 +82,7 @@ svg {
 h1,
 h2,
 .word,
-.metrics strong {
+.stat-card dd:first-of-type {
   font-family: "Manrope Variable", sans-serif;
   line-height: 1.15;
   letter-spacing: -0.04em;
@@ -543,40 +543,6 @@ pre button,
 .close {
   float: right;
 }
-.metrics {
-  display: flex;
-  align-items: flex-start;
-  font-weight: 600;
-  font-size: 1.05em;
-}
-.metrics > div {
-  padding: 0 clamp(0.875rem, 1.55vw, 1.75rem);
-  border-left: 1px solid #12364366;
-}
-.metrics > div:first-child {
-  padding-left: 0;
-  border: 0;
-}
-.metrics strong {
-  display: block;
-  font-size: clamp(22px, 2.15vw, 30px);
-  font-variant-numeric: tabular-nums;
-  margin-top: 0.22em;
-}
-.vault .metrics {
-  width: 69%;
-}
-.vault .metrics > div {
-  width: 25%;
-}
-.vault .metrics > div:first-child strong {
-  font-size: clamp(1.65rem, 3.2vw, 2.55rem);
-  color: #00534d;
-}
-.vault strong {
-  font-size: clamp(22px, 2.15vw, 30px);
-  max-width: 5em;
-}
 .sessions {
   grid-template-columns: 23% minmax(0, 1fr);
 }
@@ -801,15 +767,6 @@ dialog [role="status"] {
     padding: 0.8em 0.5em;
     font-size: 1.06rem;
   }
-  .metrics > div {
-    padding: 0 1.45vw;
-  }
-  .vault .metrics {
-    width: 70%;
-  }
-  .vault .metrics > div {
-    padding-right: 0;
-  }
   .sessions {
     grid-template-columns: 21% minmax(0, 1fr);
   }
@@ -832,7 +789,7 @@ dialog [role="status"] {
 @media (max-width: 800px) {
   :root {
     --pad: 3vw;
-    --top: 156px;
+    --top: 194px;
   }
   .word {
     font-size: 2rem;
@@ -905,13 +862,6 @@ dialog [role="status"] {
   .balances h2 {
     font-size: 1.4em;
   }
-  .metrics {
-    font-size: 0.94em;
-  }
-  .metrics strong,
-  .vault strong {
-    font-size: 2.75vw;
-  }
   .filters {
     width: 65%;
     gap: 0.85em;
@@ -924,7 +874,7 @@ dialog [role="status"] {
 @media (max-width: 620px) {
   :root {
     --bar: 60px;
-    --top: 216px;
+    --top: 304px;
     --pad: 4vw;
     --radius: 20px;
   }
@@ -981,38 +931,6 @@ dialog [role="status"] {
   }
   .select svg {
     right: 0.6em;
-  }
-  .metrics,
-  .vault .metrics {
-    width: 100%;
-    font-size: 0.9em;
-  }
-  .metrics > div,
-  .vault .metrics > div {
-    padding: 0 1.6vw;
-  }
-  .metrics strong,
-  .vault strong {
-    font-size: 4.3vw;
-  }
-  .metrics > div:first-child,
-  .vault .metrics > div:first-child {
-    padding-left: 0;
-  }
-  .hero.vault {
-    padding-bottom: 2.65em;
-  }
-  .treasury {
-    padding-bottom: 2.3em;
-  }
-  .treasury .metrics > div {
-    width: 33%;
-  }
-  .treasury .metrics strong {
-    max-width: 5em;
-  }
-  .treasury .metrics {
-    align-items: stretch;
   }
   .range {
     font-size: 0.86em;
@@ -1095,38 +1013,12 @@ dialog [role="status"] {
     font-size: 1em;
   }
 }
-@media (max-width: 800px) {
-  .sessions aside span:nth-of-type(2) {
-    margin-left: auto;
-  }
-}
+.yield-info { line-height: 1.5; }
+.yield-info p { margin: 0.35em 0; font-size: 0.9em; color: #c8e7df; }
+.sessions .usdc-amount img { margin-right: 0; }
 @media (max-width: 620px) {
-  .metrics > div > span {
-    display: block;
-    min-height: 2.8em;
-  }
-  .sessions aside {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.28em;
-  }
-  .sessions aside span:nth-of-type(2) {
-    margin: 0;
-    grid-area: 1/2;
-  }
-  .sessions aside h2:last-child {
-    grid-area: 2/2;
-  }
-  .sessions aside span:first-of-type {
-    grid-area: 3/1;
-  }
-  .sessions aside h2:first-child {
-    font-size: 1em;
-    font-weight: 500;
-  }
-  .sessions aside h1 {
-    font-size: 1.5em;
-  }
+  .sessions aside h2:first-child { font-size: 1em; font-weight: 500; }
+  .sessions aside h1 { font-size: 1.5em; }
   .model {
     font-size: clamp(10px, 2.97vw, 14px);
   }
@@ -1218,9 +1110,6 @@ dialog [role="status"] {
   .scroll table {
     font-size: 0.82rem;
   }
-  .treasury .metrics {
-    font-size: 0.84em;
-  }
 }
 summary {
   cursor: pointer;
@@ -1231,11 +1120,7 @@ summary {
   overflow-wrap: anywhere;
   word-break: break-word;
 }
-@media (min-width: 621px) and (max-width: 800px) {
-  .metrics > div > span {
-    font-size: 0.92em;
-  }
-}
+
 .model-logo,
 .brand-img {
   width: 1.48em;
@@ -1533,4 +1418,92 @@ dialog .mono-logo {
 @media (max-width: 620px) {
   .wallet .usdc-unit, .wallet .usdc-amount + svg { display: none; }
   .wallet .usdc-amount { font-size: clamp(10px, 2.8vw, 13px); }
+}
+
+.stat-cards {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  width: min(69%, 925px);
+  gap: clamp(0.45rem, 0.8vw, 0.9rem);
+  margin: 0;
+}
+.stat-card {
+  display: grid;
+  align-content: center;
+  gap: 0.36rem;
+  min-width: 0;
+  padding: 0.95rem clamp(0.65rem, 1.1vw, 1.2rem);
+  border: 1px solid #0e464525;
+  border-radius: 1.1rem;
+  background: linear-gradient(125deg, #fffffcf0, #fafbf5ec);
+  box-shadow: 0 3px 9px #203c2907;
+}
+.stat-card:first-child {
+  background: linear-gradient(125deg, #e1f49e, #edfacb 60%, #e1f1da);
+  border-color: #55722e30;
+}
+.stat-card dt {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #244449;
+}
+.stat-card dd { margin: 0; }
+.stat-card dd:first-of-type {
+  font-size: clamp(1.2rem, 1.75vw, 1.72rem);
+  letter-spacing: -0.035em;
+  line-height: 1.3;
+  color: #063838;
+}
+.stat-card .usdc-unit { font-size: 0.49em; }
+.stat-detail, .hero-note {
+  font-size: 0.82rem;
+  color: #385754;
+  line-height: 1.35;
+}
+.hero-note {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  max-width: 67%;
+}
+.hero-note svg { color: #14625a; }
+.hero:has(.stat-cards) { gap: 0.7rem; }
+.treasury .range { gap: 1rem; }
+.treasury .range .select { height: 2.35rem; }
+.treasury .range select { min-width: 10.5rem; }
+@media (min-width: 621px) and (max-width: 1000px) {
+  .stat-cards { width: 72%; }
+  .stat-card { padding: 0.75rem 0.55rem; }
+  .stat-card dt { font-size: 0.84rem; }
+  .stat-card .usdc-unit { display: none; }
+  .stat-detail { font-size: 0.77rem; }
+  .hero-note { max-width: 76%; }
+  .vault .stat-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
+  }
+  .vault .stat-card { grid-template-columns: 1fr auto; align-items: center; }
+  .vault .stat-card .stat-detail { display: none; }
+}
+@media (max-width: 620px) {
+  .stat-cards { width: 100%; }
+  .stat-card { gap: 0.25rem; padding: 0.65rem; border-radius: 0.9rem; }
+  .stat-card dt { font-size: 0.86rem; }
+  .stat-card dd:first-of-type { font-size: 1.25rem; }
+  .stat-card .stat-detail { display: none; }
+  .vault .stat-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
+  }
+  .hero-note { max-width: 100%; font-size: 0.8rem; }
+  .treasury .range { gap: 0.7rem; }
+  .treasury .range .select { flex: none; }
+  .treasury .stat-card .usdc-unit { display: none; }
+  .treasury .stat-card dt { min-height: 2.8em; }
+  .treasury .stat-card dd:first-of-type { font-size: clamp(0.9rem, 3.9vw, 1.25rem); }
+}
+
+@media (max-width: 1000px) {
+  .vault .stat-card:first-child:nth-last-child(3) { grid-column: 1 / -1; }
 }

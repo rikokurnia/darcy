@@ -4,6 +4,7 @@ import { ChevronDown, ExternalLink, RefreshCw } from "lucide-react";
 import { Panel, Metrics, Select, Brand, ModelLogo } from "../ui";
 import { useWallet } from "../../lib/wallet/context";
 import { resolveModelBrand } from "../../lib/model-logos";
+import { Usdc } from "../usdc";
 import YieldChart from "./yield-chart";
 
 interface VaultSummary {
@@ -18,7 +19,8 @@ interface VaultSummary {
   claimableRefundUsdc: number;
   availableUsdc: number;
   yieldUsedUsdc: number;
-  apyPercent: number;
+  positionAvailable: boolean;
+  yieldAvailable: boolean;
   protocolUserPool: {
     totalPrincipal: number;
     totalYieldAccrued: number;
@@ -62,7 +64,7 @@ interface VaultSummary {
 }
 
 export default function Vault() {
-  const { address: wallet, signTransaction, refreshBalance } = useWallet();
+  const { address: wallet, usdcBalance, signTransaction, refreshBalance } = useWallet();
   const [vaultSummary, setSummary] = useState<VaultSummary | null>(null);
   const summary = vaultSummary?.walletAddress === wallet ? vaultSummary : null;
   const summaryRequest = useRef<AbortController>(null);
@@ -163,11 +165,11 @@ export default function Vault() {
     }
   }
 
-  const principal = summary?.principalUsdc ?? 0;
-  const accruedYield = summary?.accruedYieldUsdc ?? 0;
-  const apy = summary?.apyPercent ?? 0;
-  const available = summary?.availableUsdc ?? 0;
-  const yieldUsed = summary?.yieldUsedUsdc ?? 0;
+  const pool = summary?.protocolUserPool;
+  const principal = summary?.positionAvailable ? summary.principalUsdc : null;
+  const accruedYield = summary?.yieldAvailable ? summary.accruedYieldUsdc : null;
+  const available = summary?.positionAvailable && summary.yieldAvailable ? summary.availableUsdc : null;
+  const yieldUsed = wallet && !summary?.positionAvailable ? null : summary?.yieldUsedUsdc;
   const claimableRefund = summary?.claimableRefundUsdc ?? 0;
   const receipts = summary?.receipts ?? [];
 
@@ -175,19 +177,22 @@ export default function Vault() {
     <main aria-label="Vault">
       <div className="hero vault">
         <Metrics
-          items={[
-            ["Principal", wallet ? `${principal.toFixed(4)} USDC` : "Connect wallet"],
-            ["Accrued yield", wallet ? `+${accruedYield.toFixed(6)} USDC` : "—"],
-            ["Strategy APY", `${apy.toFixed(2)}%`],
-            ["Available", wallet ? `${available.toFixed(4)} USDC` : "—"],
+          items={wallet ? [
+            { label: "Vault balance", value: <Usdc value={available} compact />, detail: "Includes yield & refunds" },
+            { label: "Principal", value: <Usdc value={principal} compact />, detail: "Remaining deposits" },
+            { label: "Unused yield", value: <Usdc value={accruedYield} compact />, detail: "For inference first" },
+            { label: "Wallet balance", value: <Usdc value={usdcBalance} compact />, detail: "Outside the vault" },
+          ] : [
+            { label: "Pool principal", value: <Usdc value={pool?.totalPrincipal} compact />, detail: "All user deposits" },
+            { label: "Yield funded", value: <Usdc value={pool?.totalYieldAccrued} compact />, detail: "All time" },
+            { label: "Unused yield", value: <Usdc value={pool?.totalYieldAvailable} compact />, detail: "Across all accounts" },
           ]}
         />
-        <small>
-          {wallet
-            ? `Stellar Testnet · Circle USDC wallet balance: ${(summary?.walletBalanceUsdc ?? 0).toFixed(4)} USDC`
-            : summary?.protocolUserPool
-              ? `Stellar Testnet · Protocol User Vault TVL: ${summary.protocolUserPool.totalPrincipal.toFixed(2)} Circle USDC · Connect Freighter to manage your position`
-              : "Stellar Testnet · Official Circle Testnet USDC Vault"}
+        <small className="hero-note" role="status">
+          Stellar Testnet · {loading ? "Updating balances…"
+            : (wallet ? available == null : !pool) ? "Vault data unavailable. Refresh to retry."
+            : wallet ? "Yield is credited only when the pool is funded."
+            : "Pool totals. Connect your wallet to see your balances."}
         </small>
       </div>
 
@@ -199,19 +204,16 @@ export default function Vault() {
         <div className="split sessions">
           <aside>
             <h2>Yield usage</h2>
-            <h1>{summary ? yieldUsed.toFixed(7) + " USDC" : "—"}</h1>
-            <span>Applied to inference (yield-first)</span>
+            <h1><Usdc value={yieldUsed} compact /></h1>
+            <span>{wallet ? "Applied to inference" : "In recent public receipts"}</span>
             <YieldChart
               receipts={receipts}
               status={loading ? "loading" : summary ? "ready" : "unavailable"}
             />
-            <span>Yield strategy</span>
-            <h2 style={{ fontSize: "1.02rem", lineHeight: 1.3 }}>
-              <Brand name="Blend" /> Blend-Compatible Adapter
-            </h2>
-            <small style={{ display: "block", opacity: 0.85, marginTop: "0.3rem", fontSize: "0.8em", lineHeight: 1.4 }}>
-              Circle Testnet USDC SEP-41 adapter. Blend TestnetV2 uses a separate faucet USDC issuer; on Mainnet both share canonical Circle USDC.
-            </small>
+            <div className="yield-info">
+              <strong>How yield works</strong>
+              <p>Darcy uses credited yield before principal for inference. Deposits stay in the vault. Blend’s testnet pool uses a different USDC asset.</p>
+            </div>
             {claimableRefund > 0 && (
               <div style={{ marginTop: "1rem", fontSize: "0.88em" }}>
                 <strong>Claimable refund: {claimableRefund.toFixed(6)} USDC</strong>
@@ -351,21 +353,18 @@ export default function Vault() {
             ) : (
               <div className="setup" key={tab}>
                 <h2>{tab} Circle Testnet USDC</h2>
+                {tab === "Deposit" && (
+                  <p>Deposits do not earn automatic Blend yield. Yield is credited only when the testnet pool receives a distribution.</p>
+                )}
                 {!wallet ? (
-                  <p>
-                    Connect Freighter on Stellar Testnet to{" "}
-                    {tab.toLowerCase()} official Circle Testnet USDC in{" "}
-                    <code>darcy-vault</code>.
-                  </p>
+                  <p>Connect your Stellar Testnet wallet to continue.</p>
                 ) : (
                   <>
                     <p>
-                      Wallet balance:{" "}
-                      <strong>{(summary?.walletBalanceUsdc ?? 0).toFixed(4)} USDC</strong> ·
-                      Vault principal:{" "}
-                      <strong>{principal.toFixed(4)} USDC</strong>
+                      {tab === "Deposit" ? "In wallet" : "Vault principal"}{" "}
+                      <strong><Usdc value={tab === "Deposit" ? usdcBalance : principal} /></strong>
                     </p>
-                    {!summary?.hasUsdcTrustline && tab === "Deposit" && (
+                    {summary?.accountExists && !summary.hasUsdcTrustline && tab === "Deposit" && (
                       <div style={{ marginBottom: "0.8rem" }}>
                         <p>
                           Your Stellar Testnet account needs a Circle USDC trustline before depositing.

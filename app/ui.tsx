@@ -63,16 +63,23 @@ export function Select({
   );
 }
 
-export function Metrics({ items }: { items: string[][] }) {
+type Metric = {
+  label: string;
+  value: ReactNode;
+  detail?: ReactNode;
+};
+
+export function Metrics({ items }: { items: Metric[] }) {
   return (
-    <div className="metrics">
-      {items.map(([label, value]) => (
-        <div key={label}>
-          <span>{label}</span>
-          <strong>{value}</strong>
+    <dl className="stat-cards">
+      {items.map(({ label, value, detail }) => (
+        <div className="stat-card" key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+          {detail && <dd className="stat-detail">{detail}</dd>}
         </div>
       ))}
-    </div>
+    </dl>
   );
 }
 

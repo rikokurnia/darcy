@@ -8,11 +8,15 @@ import {
   ExternalLink,
   RefreshCw,
 } from "lucide-react";
+import { Usdc } from "../usdc";
 import { Panel, Metrics, Select, Brand } from "../ui";
 
 interface TreasuryResponse {
   network: string;
   periodDays: number;
+  operatorCashAvailable: boolean;
+  operatorYieldAvailable: boolean;
+  routeFeesAvailable: boolean;
   operatorCashUsdc: number;
   operatorYieldEarnedUsdc: number;
   operatorYieldAvailableUsdc: number;
@@ -111,18 +115,9 @@ export default function Treasury() {
       <div className="hero treasury">
         <Metrics
           items={[
-            [
-              "Operator cash",
-              data ? `${data.operatorCashUsdc.toFixed(2)} USDC` : "Loading…",
-            ],
-            [
-              "Operator yield",
-              data ? `+${data.operatorYieldEarnedUsdc.toFixed(4)} USDC` : "Loading…",
-            ],
-            [
-              "Route fees covered",
-              data ? `${data.routeFeesCoveredUsdc.toFixed(4)} USDC` : "Loading…",
-            ],
+            { label: "Operator cash", value: <Usdc value={data?.operatorCashAvailable ? data.operatorCashUsdc : null} compact />, detail: "Current balance" },
+            { label: "Operator yield", value: <Usdc value={data?.operatorYieldAvailable ? data.operatorYieldEarnedUsdc : null} compact />, detail: "All time" },
+            { label: "Est. route fees", value: <Usdc value={data?.routeFeesAvailable && data.periodDays === days ? data.routeFeesCoveredUsdc : null} compact />, detail: "Confirmed transfers · " + periodLabel.toLowerCase() },
           ]}
         />
         <div className="range">
@@ -133,9 +128,8 @@ export default function Treasury() {
             options={periods.map((p) => p.label)}
             icon={<CalendarDays />}
           />
-          <small>
-            Live Stellar Testnet · Operator funds isolated from User Vault (
-            {(data?.userVaultSeparatedUsdc ?? 0).toFixed(2)} USDC)
+          <small className="hero-note" role="status">
+            {loading ? "Updating treasury…" : data ? "Date range applies to fees and public books." : "Treasury data unavailable."}
           </small>
         </div>
       </div>
