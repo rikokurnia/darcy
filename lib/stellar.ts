@@ -18,6 +18,11 @@ import {
   getStellarConfig,
   type NetworkMode,
 } from "./config";
+import {
+  prepareBlendMainnetTxXdr,
+  readBlendMainnetVaultState,
+} from "./blend-mainnet";
+import { readMainnetPolicyState } from "./policy-engine";
 import { redemptionValue, sharesForWithdrawal, type VaultPool } from "./vault-shares";
 import { voucherPayload } from "./wallet/voucher-payload";
 
@@ -165,6 +170,9 @@ export async function readOnChainVaultState(
 ) {
   const { vaultContractId } = getDeployedContracts(network);
   if (!vaultContractId) {
+    if (network === "mainnet") {
+      return readBlendMainnetVaultState(walletAddress);
+    }
     return null;
   }
 
@@ -230,8 +238,16 @@ export async function readOnChainVaultState(
 }
 
 export async function readOnChainPolicyState(network: NetworkMode = "testnet") {
-  const { policyContractId } = getDeployedContracts(network);
-  if (!policyContractId) return null;
+  const { policyContractId, operatorAddress } = getDeployedContracts(network);
+  if (!policyContractId) {
+    if (network === "mainnet") {
+      const opBal = operatorAddress
+        ? await getWalletCircleUsdcBalance(operatorAddress, "mainnet")
+        : { usdc: 0, hasTrustline: false, exists: false };
+      return readMainnetPolicyState(opBal.usdc);
+    }
+    return null;
+  }
   const cfgNet = getStellarConfig(network);
 
   const [cfg, contractUsdc] = await Promise.all([
@@ -270,6 +286,13 @@ export async function prepareVaultTransactionXdr(params: {
   const network = params.network || "testnet";
   const cfg = getStellarConfig(network);
   const { vaultContractId } = getDeployedContracts(network);
+  if (!vaultContractId && network === "mainnet") {
+    return prepareBlendMainnetTxXdr({
+      walletAddress: params.walletAddress,
+      action: params.action,
+      amountUsdc: params.amountUsdc,
+    });
+  }
   const server = getRpcServer(network);
   const sourceAcc = await server.getAccount(params.walletAddress);
 
