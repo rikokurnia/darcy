@@ -15,6 +15,7 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import { STELLAR_CONFIG, getDeployedContracts } from "./config";
+import { sharesForWithdrawal, type VaultPool } from "./vault-shares";
 import { voucherPayload } from "./wallet/voucher-payload";
 
 const STROOPS_PER_USDC = 10_000_000n;
@@ -267,7 +268,12 @@ export async function prepareVaultTransactionXdr(params: {
     const amt = usdcToStroops(params.amountUsdc || 0);
     op = contract.call("deposit", ownerVal, userPoolVal, nativeToScVal(amt, { type: "i128" }));
   } else if (params.action === "withdraw") {
-    const shares = usdcToStroops(params.amountUsdc || 0);
+    const [pool, position] = await Promise.all([
+      simulateReadContract<VaultPool>(vaultContractId, "get_pool_state", [userPoolVal]),
+      simulateReadContract<{ shares: bigint }>(vaultContractId, "get_user_position", [ownerVal]),
+    ]);
+    if (!pool || !position) throw new Error("Could not verify the current share price. Refresh and retry.");
+    const shares = sharesForWithdrawal(usdcToStroops(params.amountUsdc || 0), position.shares, pool);
     op = contract.call("withdraw", ownerVal, userPoolVal, nativeToScVal(shares, { type: "i128" }));
   } else if (params.action === "withdraw_refund") {
     const amt = usdcToStroops(params.amountUsdc || 0);
