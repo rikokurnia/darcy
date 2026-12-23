@@ -1552,3 +1552,11 @@ dialog .mono-logo {
   :root { --top: 286px; }
   body:has(.treasury) { --top: 245px; }
 }
+
+.refresh-vault {
+  min-height: 26px;
+  min-width: 26px;
+  border: 1px solid #285d554d;
+  border-radius: 50%;
+}
+.vault:has(.refresh-vault) { gap: 0.45rem; }

@@ -103,6 +103,16 @@ export default function Vault() {
     return () => summaryRequest.current?.abort();
   }, [loadSummary]);
 
+  // Refresh distributions and session spending when returning from another tab.
+  useEffect(() => {
+    if (!wallet) return;
+    function onVisibilityChange() {
+      if (!document.hidden) void loadSummary();
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [wallet, loadSummary]);
+
   async function executeVaultAction(
     action: "deposit" | "withdraw" | "withdraw_refund" | "redeposit_refund" | "trustline",
     explicitAmount?: number,
@@ -184,7 +194,7 @@ export default function Vault() {
       <div className="hero vault">
         <Metrics
           items={wallet ? [
-            { label: "Vault balance", value: <Usdc value={available} compact />, detail: "Includes yield & refunds" },
+            { label: "Vault total", value: <Usdc value={available} compact />, detail: "Excludes wallet funds" },
             { label: "Principal", value: <Usdc value={principal} compact />, detail: "Remaining deposits" },
             { label: "Unused yield", value: <Usdc value={accruedYield} compact />, detail: "Used before principal" },
             { label: "Wallet balance", value: <Usdc value={usdcBalance} compact />, detail: "Outside the vault" },
@@ -194,12 +204,23 @@ export default function Vault() {
             { label: "Unused yield", value: <Usdc value={pool?.totalYieldAvailable} compact />, detail: "Across all accounts" },
           ]}
         />
-        <small className="hero-note" role="status">
-          Stellar Testnet · {loading ? "Updating balances…"
+        <div className="hero-note">
+          <button
+            className="refresh-vault"
+            aria-label="Refresh vault and wallet balances"
+            disabled={loading || txBusy}
+            onClick={() => {
+              void loadSummary();
+              if (wallet) void refreshBalance();
+            }}
+          >
+            <RefreshCw aria-hidden />
+          </button>
+          <span role="status">Stellar Testnet · {loading ? "Updating balances…"
             : (wallet ? available == null : !pool) ? "Vault data unavailable. Refresh to retry."
-            : wallet ? "New deposits qualify for future yield distributions."
-            : "Pool totals. Connect your wallet to see your balances."}
-        </small>
+            : wallet ? "Vault total = principal + unused yield + refunds."
+            : "Pool totals. Connect your wallet to see your balances."}</span>
+        </div>
       </div>
 
       <Panel
@@ -247,16 +268,7 @@ export default function Vault() {
             {tab === "Sessions" ? (
               <>
                 <div className="row">
-                  <h2>
-                    Session receipts{" "}
-                    <button
-                      aria-label="Refresh receipts"
-                      onClick={loadSummary}
-                      disabled={loading}
-                    >
-                      <RefreshCw />
-                    </button>
-                  </h2>
+                  <h2>Session receipts</h2>
                   <Select
                     label="Client type"
                     options={["All clients", "Apps", "Agents"]}
