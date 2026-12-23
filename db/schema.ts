@@ -197,3 +197,15 @@ export const vaultEvents = pgTable(
   },
   (table) => [index("vault_events_wallet_idx").on(table.walletAddress)],
 );
+
+export const policyConfigs = pgTable("policy_configs", {
+  network: text("network").primaryKey(), // mainnet | testnet
+  enforcementMode: text("enforcement_mode").notNull().default("server-enforced"),
+  dailyCapUsdc: numeric("daily_cap_usdc", { precision: 18, scale: 7 }).notNull().default("5.0000000"),
+  perTxCapUsdc: numeric("per_tx_cap_usdc", { precision: 18, scale: 7 }).notNull().default("2.0000000"),
+  maxFeeBps: integer("max_fee_bps").notNull().default(50),
+  minReserveUsdc: numeric("min_reserve_usdc", { precision: 18, scale: 7 }).notNull().default("0.0500000"),
+  approvedDestinations: jsonb("approved_destinations").notNull().default([]),
+  paused: boolean("paused").notNull().default(false),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
