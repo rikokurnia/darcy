@@ -125,7 +125,7 @@ export default function Treasury() {
           items={[
             { label: "Operator cash", value: <Usdc value={data?.operatorCashAvailable ? data.operatorCashUsdc : null} compact />, detail: "Current balance" },
             { label: "Operator yield", value: <Usdc value={data?.operatorYieldAvailable ? data.operatorYieldEarnedUsdc : null} compact />, detail: "All time" },
-            { label: "Est. route fees", value: <Usdc value={data?.routeFeesAvailable && data.periodDays === days ? data.routeFeesCoveredUsdc : null} />, detail: data?.routes.length === 100 ? "From latest 100 records" : "Confirmed · " + periodLabel.toLowerCase() },
+            { label: "Est. route fees", value: <Usdc value={data?.routeFeesAvailable && data.periodDays === days ? data.routeFeesCoveredUsdc : null} />, detail: "Confirmed · " + periodLabel.toLowerCase() },
           ]}
         />
         <div className="range">
@@ -137,7 +137,7 @@ export default function Treasury() {
             icon={<CalendarDays />}
           />
           <small className="hero-note" role="status">
-            {loading ? "Updating treasury…" : data ? "Testnet · Filters fees and Public Books." : "Treasury data unavailable."}
+            {loading ? "Updating treasury…" : data ? "Testnet · Date range covers fees and transfers." : "Treasury data unavailable."}
           </small>
         </div>
       </div>
@@ -225,6 +225,7 @@ export default function Treasury() {
                 </button>
               </div>
             )}
+            {data?.routes.length === 100 && <small>Showing the latest 100 transfers in this period.</small>}
             <div className="scroll">
               {!data || data.periodDays !== days || data.routes.length === 0 ? (
                 <p style={{ padding: "0.75rem 0" }}>

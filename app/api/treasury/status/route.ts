@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { desc, gte } from "drizzle-orm";
+import { and, desc, eq, gte, sum } from "drizzle-orm";
 import { getDb, treasuryRoutes } from "../../../../db";
 import { CROSS_CHAIN_DESTINATIONS, getDeployedContracts, STELLAR_CONFIG } from "../../../../lib/config";
 import {
@@ -29,15 +29,21 @@ export async function GET(req: NextRequest) {
     ]);
 
     const since = new Date(Date.now() - days * 86_400 * 1000);
-    let routes: any[] = [];
+    let routes: (typeof treasuryRoutes.$inferSelect)[] = [];
+    let routeFeesCoveredUsdc = 0;
     if (process.env.DATABASE_URL) {
       const db = getDb();
-      routes = await db
-        .select()
-        .from(treasuryRoutes)
-        .where(gte(treasuryRoutes.createdAt, since))
-        .orderBy(desc(treasuryRoutes.createdAt))
-        .limit(100);
+      const inPeriod = gte(treasuryRoutes.createdAt, since);
+      // Only the visible ledger is paged. The fee card covers the entire range.
+      const [recent, [fees]] = await Promise.all([
+        db.select().from(treasuryRoutes).where(inPeriod)
+          .orderBy(desc(treasuryRoutes.createdAt)).limit(100),
+        db.select({ total: sum(treasuryRoutes.estFeeUsdc) }).from(treasuryRoutes)
+          .where(and(inPeriod, eq(treasuryRoutes.policyStatus, "Approved"),
+            eq(treasuryRoutes.settlementStatus, "confirmed"))),
+      ]);
+      routes = recent;
+      routeFeesCoveredUsdc = Number(fees?.total ?? 0);
     }
 
     const opPool = onChainVault?.operatorPool;
@@ -47,14 +53,6 @@ export async function GET(req: NextRequest) {
       operatorStellarBal.usdc;
     const operatorYieldEarnedUsdc = opPool?.totalYieldAccrued ?? 0;
     const operatorYieldAvailableUsdc = opPool?.totalYieldAvailable ?? 0;
-    const routeFeesCoveredUsdc = routes
-      .filter(
-        (r) =>
-          r.policyStatus === "Approved" &&
-          r.settlementStatus === "confirmed",
-      )
-      .reduce((sum, r) => sum + Number(r.estFeeUsdc || 0), 0);
-
     // 4 supported chains mapped to live provider pre-funded balances
     const providerBalances = [
       {
