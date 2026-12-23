@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight, RefreshCw } from "lucide-react";
 import { blendPools, formatApy, formatTvl, type BlendSnapshot } from "../lib/blend-markets";
+import { useNetwork } from "../lib/network-context";
 import { Brand } from "./ui";
 import "./blend-markets.css";
 
@@ -12,6 +13,7 @@ const time = new Intl.DateTimeFormat("en-GB", {
 });
 
 export function BlendMarkets() {
+  const { isMainnet } = useNetwork();
   const [snapshot, setSnapshot] = useState<BlendSnapshot | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
@@ -61,7 +63,11 @@ export function BlendMarkets() {
         <Brand name="Blend" hideLabel />
         <div>
           <h2>Blend V2 <span>USDC</span></h2>
-          <p>Stellar mainnet · Rates don’t apply to testnet funds.</p>
+          <p>
+            {isMainnet
+              ? "Stellar mainnet · Live pool APY from DefiLlama."
+              : "Stellar mainnet · Rates don’t apply to testnet funds."}
+          </p>
         </div>
       </div>
       {blendPools.map(({ id, name }) => {

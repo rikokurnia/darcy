@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, Fragment } from "react";
 import { ChevronDown, ExternalLink, RefreshCw } from "lucide-react";
 import { Panel, Metrics, Select, Brand, ModelLogo } from "../ui";
 import { useWallet } from "../../lib/wallet/context";
+import { useNetwork } from "../../lib/network-context";
 import { resolveModelBrand } from "../../lib/model-logos";
 import { formatUsdc } from "../../lib/usdc";
 import { BlendMarkets } from "../blend-markets";
@@ -69,8 +70,11 @@ interface VaultSummary {
 
 export default function Vault() {
   const { address: wallet, usdcBalance, signTransaction, refreshBalance } = useWallet();
+  const { network, isMainnet } = useNetwork();
+  const networkLabel = isMainnet ? "Stellar Mainnet" : "Stellar Testnet";
+  const usdcLabel = isMainnet ? "Circle Mainnet USDC" : "Circle Testnet USDC";
   const [vaultSummary, setSummary] = useState<VaultSummary | null>(null);
-  const summary = vaultSummary?.walletAddress === wallet ? vaultSummary : null;
+  const summary = vaultSummary?.walletAddress === (wallet ?? null) ? vaultSummary : null;
   const summaryRequest = useRef<AbortController>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("Sessions");
@@ -86,10 +90,15 @@ export default function Vault() {
     summaryRequest.current?.abort();
     const request = new AbortController();
     summaryRequest.current = request;
+    setSummary(null);
     setLoading(true);
     try {
-      const q = wallet ? `?wallet=${encodeURIComponent(wallet)}` : "";
-      const res = await fetch(`/api/vault/summary${q}`, { cache: "no-store", signal: request.signal });
+      const params = new URLSearchParams({ network });
+      if (wallet) params.set("wallet", wallet);
+      const res = await fetch(`/api/vault/summary?${params.toString()}`, {
+        cache: "no-store",
+        signal: request.signal,
+      });
       if (!res.ok) throw new Error("Failed to load vault state");
       const next: VaultSummary = await res.json();
       if (!request.signal.aborted) setSummary(next);
@@ -98,7 +107,7 @@ export default function Vault() {
     } finally {
       if (!request.signal.aborted) setLoading(false);
     }
-  }, [wallet]);
+  }, [wallet, network]);
 
   useEffect(() => {
     void loadSummary();
@@ -120,7 +129,7 @@ export default function Vault() {
     explicitAmount?: number,
   ) {
     if (!wallet) {
-      setTxMessage("Connect a Stellar Testnet wallet first.");
+      setTxMessage(`Connect a ${networkLabel} wallet first.`);
       return;
     }
     const amt = explicitAmount ?? (action === "deposit" || action === "withdraw" ? Number(amount) : 0);
@@ -129,7 +138,7 @@ export default function Vault() {
       action !== "redeposit_refund" &&
       (!Number.isFinite(amt) || amt <= 0)
     ) {
-      setTxMessage("Enter a valid Circle Testnet USDC amount.");
+      setTxMessage(`Enter a valid ${usdcLabel} amount.`);
       return;
     }
 
@@ -156,6 +165,7 @@ export default function Vault() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          network,
           walletAddress: wallet,
           action,
           amountUsdc: amt > 0 ? amt : undefined,
@@ -167,11 +177,12 @@ export default function Vault() {
       setTxMessage("Waiting for wallet signature…");
       const signedXdr = await signTransaction(prepData.xdr);
 
-      setTxMessage("Submitting to Stellar Testnet…");
+      setTxMessage(`Submitting to ${networkLabel}…`);
       const subRes = await fetch("/api/vault/prepare-tx", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          network,
           walletAddress: wallet,
           action: "submit",
           signedXdr,
@@ -183,9 +194,9 @@ export default function Vault() {
       if (!subRes.ok) throw new Error(subData.error || "Transaction submission failed");
 
       setTxMessage(
-        subData.status !== "SUCCESS" ? "Submitted to Stellar Testnet. Confirmation pending."
+        subData.status !== "SUCCESS" ? `Submitted to ${networkLabel}. Confirmation pending.`
           : subData.payoutUsdc != null ? "Withdrew " + formatUsdc(subData.payoutUsdc) + " USDC."
-          : "Confirmed on Stellar Testnet."
+          : `Confirmed on ${networkLabel}.`
       );
       setTxExplorerUrl(subData.explorerUrl || "");
       setAmount("");
@@ -244,7 +255,8 @@ export default function Vault() {
           >
             <RefreshCw aria-hidden />
           </button>
-          <span role="status">Stellar Testnet · {loading ? "Updating balances…"
+          <span role="status">{networkLabel} · {loading ? "Updating balances…"
+            : !summary?.vaultContractId ? `${networkLabel} vault contract pending deployment.`
             : (wallet ? available == null : !pool) ? "Vault data unavailable. Refresh to retry."
             : wallet ? "Vault total includes principal, unused yield and refunds."
             : "Pool totals. Connect your wallet to see your balances."}</span>
@@ -268,7 +280,11 @@ export default function Vault() {
             />
             <div className="yield-info">
               <strong>How yield works</strong>
-              <p>Darcy spends yield before principal on inference. Deposits stay in the vault because Blend’s testnet pool uses a different USDC asset.</p>
+              <p>
+                {isMainnet
+                  ? "Darcy spends yield before principal on inference. Mainnet Vault holds canonical Circle USDC (Blend V2 compatible)."
+                  : "Darcy spends yield before principal on inference. Deposits stay in the vault because Blend’s testnet pool uses a different USDC asset."}
+              </p>
             </div>
             {claimableRefund > 0 && (
               <div style={{ marginTop: "1rem", fontSize: "0.88em" }}>
@@ -385,7 +401,7 @@ export default function Vault() {
                                           target="_blank"
                                           rel="noreferrer"
                                         >
-                                          Stellar Expert <ExternalLink />
+                                          {r.explorerUrl.includes("basescan.org") ? "BaseScan" : "Stellar Expert"} <ExternalLink />
                                         </a>
                                       </>
                                     )}
@@ -402,12 +418,16 @@ export default function Vault() {
               </>
             ) : (
               <div className="setup" key={tab}>
-                <h2>{tab} Circle Testnet USDC</h2>
+                <h2>{tab} {usdcLabel}</h2>
                 {tab === "Deposit" && (
-                  <p>No automatic Blend yield on testnet. Your share earns yield only from distributions funded after you deposit.</p>
+                  <p>
+                    {isMainnet
+                      ? "Deposits real Circle Mainnet USDC into the Soroban Vault. Micro-cap mode active during live launch."
+                      : "No automatic Blend yield on testnet. Your share earns yield only from distributions funded after you deposit."}
+                  </p>
                 )}
                 {!wallet ? (
-                  <p>Connect your Stellar Testnet wallet to continue.</p>
+                  <p>Connect your {networkLabel} wallet to continue.</p>
                 ) : (
                   <>
                     <p>
@@ -434,7 +454,7 @@ export default function Vault() {
                     {summary?.accountExists && !summary.hasUsdcTrustline && tab === "Deposit" && (
                       <div style={{ marginBottom: "0.8rem" }}>
                         <p>
-                          Your Stellar Testnet account needs a Circle USDC trustline before depositing.
+                          Your {networkLabel} account needs a Circle USDC trustline before depositing.
                         </p>
                         <button
                           className="lime"

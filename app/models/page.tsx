@@ -23,6 +23,7 @@ import { routeCost } from "../../lib/route-cost";
 import { Usdc } from "../usdc";
 import { formatUsdc } from "../../lib/usdc";
 import { useWallet } from "../../lib/wallet/context";
+import { useNetwork } from "../../lib/network-context";
 import type { CatalogResponse, LiveModelEntry, LiveRoute } from "../../lib/providers";
 
 interface IssuedCredential {
@@ -40,6 +41,7 @@ interface IssuedCredential {
 
 export default function Catalog() {
   const { address: wallet } = useWallet();
+  const { network, isMainnet } = useNetwork();
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -91,19 +93,28 @@ export default function Catalog() {
       return;
     }
     try {
-      const res = await fetch(`/api/credentials?wallet=${encodeURIComponent(wallet)}`);
+      const res = await fetch(
+        `/api/credentials?wallet=${encodeURIComponent(wallet)}&network=${network}`,
+      );
       if (!res.ok) return;
       const data = await res.json();
       setCredentials(data.credentials || []);
     } catch {
       // ignore
     }
-  }, [wallet]);
+  }, [wallet, network]);
 
   useEffect(() => {
     setOrigin(window.location.origin);
     loadCatalog(false);
-    fetch("/api/treasury/status?days=30", { cache: "no-store" })
+    if (["#api-setup", "#quickstart"].includes(location.hash)) {
+      setTab("API Setup");
+    }
+  }, [loadCatalog]);
+
+  useEffect(() => {
+    setChainLiquidity({});
+    fetch(`/api/treasury/status?days=30&network=${network}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((t) => {
         if (!t?.providerBalances) return;
@@ -120,10 +131,7 @@ export default function Catalog() {
         setChainLiquidity(map);
       })
       .catch(() => {});
-    if (["#api-setup", "#quickstart"].includes(location.hash)) {
-      setTab("API Setup");
-    }
-  }, [loadCatalog]);
+  }, [network]);
 
   useEffect(() => {
     loadCredentials();
@@ -234,6 +242,7 @@ export default function Catalog() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          network,
           walletAddress: wallet,
           label: clientLabel.trim() || "API Client",
           clientType,
@@ -259,7 +268,7 @@ export default function Catalog() {
   async function revokeCredential(id: string) {
     if (!wallet) return;
     await fetch(
-      `/api/credentials?id=${encodeURIComponent(id)}&wallet=${encodeURIComponent(wallet)}`,
+      `/api/credentials?id=${encodeURIComponent(id)}&wallet=${encodeURIComponent(wallet)}&network=${network}`,
       { method: "DELETE" },
     );
     await loadCredentials();
@@ -558,6 +567,8 @@ wire_api = "responses"`;
                   <p>
                     OpenAI-compatible endpoint · <strong>{endpoint}</strong>
                     <CopyButton text={endpoint} />
+                    {" · "}
+                    <span>{isMainnet ? "Stellar Mainnet (Real USDC)" : "Stellar Testnet"}</span>
                   </p>
 
                   <div className="setup-grid">

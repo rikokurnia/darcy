@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { ExternalLink, ShieldCheck, CheckCircle2, AlertTriangle } from "lucide-react";
 import { Brand } from "../ui";
+import { useNetwork } from "../../lib/network-context";
 
 interface VerifyData {
   network: string;
@@ -32,22 +33,25 @@ interface VerifyData {
 }
 
 export default function VerifyPage() {
+  const { network, isMainnet } = useNetwork();
+  const networkLabel = isMainnet ? "Stellar Mainnet" : "Stellar Testnet";
   const [data, setData] = useState<VerifyData | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/verify", { cache: "no-store" })
+    setLoading(true);
+    fetch(`/api/verify?network=${network}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => setData(d))
       .finally(() => setLoading(false));
-  }, []);
+  }, [network]);
 
   return (
     <main aria-label="Judge Verification Console">
       <div className="hero">
         <h1>Darcy · 60-Second Verification Console</h1>
         <small>
-          Stellar Testnet (Protocol 30 &quot;Bell&quot;) · Official Circle Testnet USDC only · Zero mock data
+          {networkLabel} (Protocol 30 &quot;Bell&quot;) · Official {isMainnet ? "Circle Mainnet USDC" : "Circle Testnet USDC"} only · Zero mock data
         </small>
       </div>
 
@@ -58,7 +62,7 @@ export default function VerifyPage() {
           ) : (
             <>
               <h2 style={{ marginBottom: "0.85rem" }}>
-                <ShieldCheck /> Deployed Soroban Contracts (Stellar Testnet)
+                <ShieldCheck /> Deployed Soroban Contracts ({networkLabel})
               </h2>
               <div className="verify-grid">
                 {[
@@ -90,7 +94,7 @@ export default function VerifyPage() {
                   <div className="verify-card" key={item.title}>
                     <h3>{item.title}</h3>
                     <span className="status-pill">
-                      <CheckCircle2 /> {item.c.id ? "Live on Testnet" : "Pending deploy"}
+                      <CheckCircle2 /> {item.c.id ? (isMainnet ? "Live on Mainnet" : "Live on Testnet") : "Pending deploy"}
                     </span>
                     <code>{item.c.id || "Not deployed yet"}</code>
                     <p style={{ fontSize: "0.86em", opacity: 0.88 }}>{item.desc}</p>
@@ -156,7 +160,7 @@ export default function VerifyPage() {
                                   {" · "}
                                   <a
                                     className="tx-link"
-                                    href={`https://testnet.axelarscan.io/gmp/${r.sourceTxHash}`}
+                                    href={`https://${isMainnet ? "" : "testnet."}axelarscan.io/gmp/${r.sourceTxHash}`}
                                     target="_blank"
                                     rel="noreferrer"
                                   >
@@ -222,7 +226,7 @@ export default function VerifyPage() {
                             <td>
                               {r.explorerUrl ? (
                                 <a className="tx-link" href={r.explorerUrl} target="_blank" rel="noreferrer">
-                                  Stellar TX <ExternalLink />
+                                  {r.explorerUrl.includes("basescan.org") ? "BaseScan TX" : "Stellar TX"} <ExternalLink />
                                 </a>
                               ) : (
                                 r.status
@@ -237,29 +241,40 @@ export default function VerifyPage() {
               </article>
 
               <h2 style={{ margin: "1.5rem 0 0.75rem" }}>
-                <AlertTriangle /> Honest Testnet Limitations Disclosure
+                <AlertTriangle /> {isMainnet ? "Mainnet Micro-Cap & Protocol Notes" : "Honest Testnet Limitations Disclosure"}
               </h2>
               <div className="verify-grid">
                 <div className="verify-card">
-                  <h3>1. Circle Testnet USDC vs Blend Testnet USDC</h3>
+                  <h3>1. {isMainnet ? "Canonical Circle Mainnet USDC" : "Circle Testnet USDC vs Blend Testnet USDC"}</h3>
                   <p style={{ fontSize: "0.86em" }}>
-                    Official Circle Testnet USDC (<code>{data.asset.sac}</code>) uses issuer{" "}
-                    <code>{data.asset.issuer}</code>, while Blend TestnetV2 uses its own faucet USDC.
-                    Darcy runs Vault → Channel → CCTP on official Circle Testnet USDC via a modular SEP-41 strategy adapter.
+                    {isMainnet ? (
+                      <>
+                        Official Circle Mainnet USDC (<code>{data.asset.sac}</code>) uses issuer{" "}
+                        <code>{data.asset.issuer}</code>, matching Blend V2 Mainnet and native Circle CCTP V2 directly.
+                      </>
+                    ) : (
+                      <>
+                        Official Circle Testnet USDC (<code>{data.asset.sac}</code>) uses issuer{" "}
+                        <code>{data.asset.issuer}</code>, while Blend TestnetV2 uses its own faucet USDC.
+                        Darcy runs Vault → Channel → CCTP on official Circle Testnet USDC via a modular SEP-41 strategy adapter.
+                      </>
+                    )}
                   </p>
                 </div>
                 <div className="verify-card">
-                  <h3>2. LayerZero V2 USDT0</h3>
+                  <h3>2. {isMainnet ? "Native USDC Rail (Circle CCTP V2)" : "LayerZero V2 USDT0"}</h3>
                   <p style={{ fontSize: "0.86em" }}>
-                    Official Tether USDT0 on Stellar is Mainnet-only (EID 30600). Testnet LayerZero V2 (EID 40600)
-                    is designed for Test OFT; mandatory live two-sided proofs prioritize Circle CCTP and Axelar GMP.
+                    {isMainnet
+                      ? "Mainnet treasury refills route canonical Circle USDC natively across Stellar, Base, Arbitrum, Solana, and Polygon via Circle CCTP V2."
+                      : "Official Tether USDT0 on Stellar is Mainnet-only (EID 30600). Testnet LayerZero V2 (EID 40600) is designed for Test OFT; mandatory live two-sided proofs prioritize Circle CCTP and Axelar GMP."}
                   </p>
                 </div>
                 <div className="verify-card">
-                  <h3>3. Live Inference vs Testnet Settlement</h3>
+                  <h3>3. {isMainnet ? "Live Inference & x402 Base Settlement" : "Live Inference vs Testnet Settlement"}</h3>
                   <p style={{ fontSize: "0.86em" }}>
-                    Live SSE inference calls BlockRun&apos;s verified keyless open-weight models directly (zero canned text).
-                    Testnet cross-chain transfers settle to Darcy&apos;s testnet relayer wallets separately from mainnet x402 provider billing.
+                    {isMainnet
+                      ? "Mainnet credentials support both free open-weight routes and paid BlockRun models settled via EIP-3009 x402 USDC on Base Mainnet under strict micro-cap guards."
+                      : "Live SSE inference calls BlockRun's verified keyless open-weight models directly (zero canned text). Testnet cross-chain transfers settle to Darcy's testnet relayer wallets separately from mainnet x402 provider billing."}
                   </p>
                 </div>
               </div>

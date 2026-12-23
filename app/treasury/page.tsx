@@ -12,6 +12,7 @@ import { formatUsdc } from "../../lib/usdc";
 import { BlendMarkets } from "../blend-markets";
 import { Usdc } from "../usdc";
 import { Panel, Metrics, Select, Brand } from "../ui";
+import { useNetwork } from "../../lib/network-context";
 
 interface TreasuryResponse {
   network: string;
@@ -83,6 +84,7 @@ const periods = [
 ];
 
 export default function Treasury() {
+  const { network, isMainnet } = useNetwork();
   const [tab, setTab] = useState("Overview");
   const [periodLabel, setPeriodLabel] = useState(periods[1].label);
   const [data, setData] = useState<TreasuryResponse | null>(null);
@@ -96,10 +98,10 @@ export default function Treasury() {
     current.current?.abort();
     const request = new AbortController();
     current.current = request;
-    setData((previous) => previous?.periodDays === days ? previous : null);
+    setData((previous) => (previous?.periodDays === days && previous?.network === (isMainnet ? "mainnet" : "testnet")) ? previous : null);
     setLoading(true);
     try {
-      const res = await fetch(`/api/treasury/status?days=${days}`, {
+      const res = await fetch(`/api/treasury/status?days=${days}&network=${network}`, {
         cache: "no-store", signal: request.signal,
       });
       if (!res.ok) throw new Error("Failed to load treasury status");
@@ -110,7 +112,7 @@ export default function Treasury() {
     } finally {
       if (!request.signal.aborted) setLoading(false);
     }
-  }, [days]);
+  }, [days, network, isMainnet]);
 
   useEffect(() => {
     void loadTreasury();
@@ -138,7 +140,11 @@ export default function Treasury() {
             icon={<CalendarDays />}
           />
           <small className="hero-note" role="status">
-            {loading ? "Updating treasury…" : data ? "Testnet · Date range covers fees and transfers." : "Treasury data unavailable."}
+            {loading
+              ? "Updating treasury…"
+              : data
+                ? `${isMainnet ? "Mainnet" : "Testnet"} · Date range covers fees and transfers.`
+                : "Treasury data unavailable."}
           </small>
         </div>
       </div>
@@ -306,7 +312,7 @@ export default function Treasury() {
                                   {" · "}
                                   <a
                                     className="tx-link"
-                                    href={`https://testnet.axelarscan.io/gmp/${r.sourceTxHash}`}
+                                    href={`https://${isMainnet ? "" : "testnet."}axelarscan.io/gmp/${r.sourceTxHash}`}
                                     target="_blank"
                                     rel="noreferrer"
                                   >
