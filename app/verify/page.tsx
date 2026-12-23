@@ -151,18 +151,29 @@ export default function VerifyPage() {
                                   Stellar TX <ExternalLink />
                                 </a>
                               )}
-                              {r.sourceExplorerUrl && r.destExplorerUrl ? " · " : ""}
-                              {r.destExplorerUrl && (
+                              {r.rail === "Axelar GMP" && r.sourceTxHash && (
+                                <>
+                                  {" · "}
+                                  <a
+                                    className="tx-link"
+                                    href={`https://testnet.axelarscan.io/gmp/${r.sourceTxHash}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                  >
+                                    Axelarscan <ExternalLink />
+                                  </a>
+                                </>
+                              )}
+                              {r.sourceExplorerUrl && r.destExplorerUrl && !r.destExplorerUrl.includes("axelarscan.io") ? " · " : ""}
+                              {r.destExplorerUrl && !r.destExplorerUrl.includes("axelarscan.io") && (
                                 <a className="tx-link" href={r.destExplorerUrl} target="_blank" rel="noreferrer">
                                   {r.destExplorerUrl.includes("solscan.io")
                                     ? "Solscan"
-                                    : r.destExplorerUrl.includes("axelarscan.io")
-                                      ? "Axelarscan"
-                                      : r.destExplorerUrl.includes("arbiscan.io")
-                                        ? "Arbiscan"
-                                        : r.destExplorerUrl.includes("polygonscan.com")
-                                          ? "PolygonScan"
-                                          : "BaseScan"}{" "}
+                                    : r.destExplorerUrl.includes("arbiscan.io")
+                                      ? "Arbiscan"
+                                      : r.destExplorerUrl.includes("polygonscan.com")
+                                        ? "PolygonScan"
+                                        : "BaseScan"}{" "}
                                   <ExternalLink />
                                 </a>
                               )}

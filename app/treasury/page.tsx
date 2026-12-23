@@ -292,8 +292,21 @@ export default function Treasury() {
                                   Stellar <ExternalLink />
                                 </a>
                               )}
-                              {r.sourceExplorerUrl && r.destExplorerUrl ? " · " : ""}
-                              {r.destExplorerUrl && (
+                              {r.rail === "Axelar GMP" && r.sourceTxHash && (
+                                <>
+                                  {" · "}
+                                  <a
+                                    className="tx-link"
+                                    href={`https://testnet.axelarscan.io/gmp/${r.sourceTxHash}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                  >
+                                    Axelarscan <ExternalLink />
+                                  </a>
+                                </>
+                              )}
+                              {r.sourceExplorerUrl && r.destExplorerUrl && !r.destExplorerUrl.includes("axelarscan.io") ? " · " : ""}
+                              {r.destExplorerUrl && !r.destExplorerUrl.includes("axelarscan.io") && (
                                 <a
                                   className="tx-link"
                                   href={r.destExplorerUrl}
