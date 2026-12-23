@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
   ArrowRight,
@@ -8,6 +8,7 @@ import {
   ExternalLink,
   RefreshCw,
 } from "lucide-react";
+import { formatUsdc } from "../../lib/usdc";
 import { Usdc } from "../usdc";
 import { Panel, Metrics, Select, Brand } from "../ui";
 
@@ -89,23 +90,30 @@ export default function Treasury() {
   const days = periods.find((p) => p.label === periodLabel)?.days ?? 30;
   const books = tab === "Public Books";
 
+  const current = useRef<AbortController | null>(null);
   const loadTreasury = useCallback(async () => {
+    current.current?.abort();
+    const request = new AbortController();
+    current.current = request;
+    setData((previous) => previous?.periodDays === days ? previous : null);
     setLoading(true);
     try {
       const res = await fetch(`/api/treasury/status?days=${days}`, {
-        cache: "no-store",
+        cache: "no-store", signal: request.signal,
       });
       if (!res.ok) throw new Error("Failed to load treasury status");
-      setData(await res.json());
+      const result = await res.json();
+      if (!request.signal.aborted) setData(result);
     } catch {
-      // ignore
+      if (!request.signal.aborted) setData(null);
     } finally {
-      setLoading(false);
+      if (!request.signal.aborted) setLoading(false);
     }
   }, [days]);
 
   useEffect(() => {
-    loadTreasury();
+    void loadTreasury();
+    return () => current.current?.abort();
   }, [loadTreasury]);
 
   const policy = data?.policy;
@@ -168,24 +176,24 @@ export default function Treasury() {
               {[
                 [
                   "Daily cap",
-                  policy ? `${policy.dailyCapUsdc.toFixed(2)} USDC` : "Loading…",
+                  policy ? `${formatUsdc(policy.dailyCapUsdc)} USDC` : loading ? "Loading…" : "—",
                 ],
                 [
                   "Per transfer",
-                  policy ? `${policy.perTxCapUsdc.toFixed(2)} USDC` : "Loading…",
+                  policy ? `${formatUsdc(policy.perTxCapUsdc)} USDC` : loading ? "Loading…" : "—",
                 ],
                 [
                   "Max bridge fee",
-                  policy ? `${policy.maxFeePercent.toFixed(2)}%` : "Loading…",
+                  policy ? `${policy.maxFeePercent.toFixed(2)}%` : loading ? "Loading…" : "—",
                 ],
                 [
                   "Min reserve",
-                  policy ? `${policy.minReserveUsdc.toFixed(2)} USDC` : "Loading…",
+                  policy ? `${formatUsdc(policy.minReserveUsdc)} USDC` : loading ? "Loading…" : "—",
                 ],
                 [
                   "Spent 24h / In-flight",
                   policy
-                    ? `${policy.spent24hUsdc.toFixed(2)} / ${policy.inFlightUsdc.toFixed(2)} USDC`
+                    ? `${formatUsdc(policy.spent24hUsdc)} / ${formatUsdc(policy.inFlightUsdc)} USDC`
                     : "—",
                 ],
                 [
@@ -215,10 +223,11 @@ export default function Treasury() {
               </div>
             )}
             <div className="scroll">
-              {!data || data.routes.length === 0 ? (
+              {!data || data.periodDays !== days || data.routes.length === 0 ? (
                 <p style={{ padding: "0.75rem 0" }}>
                   {loading
-                    ? "Reading live Public Books from Neon Postgres and Soroban RPC…"
+                    ? "Loading transfers…"
+                    : !data?.routeFeesAvailable ? "Public Books unavailable."
                     : "No cross-chain rebalance records in this period yet."}
                 </p>
               ) : (
@@ -265,7 +274,7 @@ export default function Treasury() {
                           </td>
                           <td>{r.rail}</td>
                           <td>
-                            {Number(r.amountUsdc).toFixed(2)} {r.asset}
+                            {formatUsdc(r.amountUsdc)} {r.asset}
                           </td>
                           <td>
                             <span className={`badge ${badgeText}`}>
