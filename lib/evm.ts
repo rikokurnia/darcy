@@ -9,8 +9,8 @@ const ERC20_ABI = parseAbi([
 export async function readEvmUsdcBalance(
   chainKey: "Base" | "Arbitrum" | "Polygon",
   address: string,
-): Promise<number> {
-  if (!address || !address.startsWith("0x")) return 0;
+): Promise<number | null> {
+  if (!address || !address.startsWith("0x")) return null;
   try {
     const cfg = CROSS_CHAIN_DESTINATIONS[chainKey];
     const chain =
@@ -31,12 +31,12 @@ export async function readEvmUsdcBalance(
     });
     return Number(formatUnits(bal, 6));
   } catch {
-    return 0;
+    return null;
   }
 }
 
-export async function readSolanaDevnetUsdcBalance(ownerPubkey?: string): Promise<number> {
-  if (!ownerPubkey) return 0;
+export async function readSolanaDevnetUsdcBalance(ownerPubkey?: string): Promise<number | null> {
+  if (!ownerPubkey) return null;
   try {
     const res = await fetch(CROSS_CHAIN_DESTINATIONS.Solana.rpcUrl, {
       method: "POST",
@@ -54,14 +54,15 @@ export async function readSolanaDevnetUsdcBalance(ownerPubkey?: string): Promise
       }),
     });
     const json = await res.json();
-    const accounts = json?.result?.value || [];
+    const accounts = json?.result?.value;
+    if (!res.ok || !Array.isArray(accounts)) return null;
     let total = 0;
     for (const acc of accounts) {
       total += Number(acc?.account?.data?.parsed?.info?.tokenAmount?.uiAmount || 0);
     }
     return total;
   } catch {
-    return 0;
+    return null;
   }
 }
 

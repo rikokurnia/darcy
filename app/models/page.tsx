@@ -108,6 +108,7 @@ export default function Catalog() {
         if (!t?.providerBalances) return;
         const map: Record<string, { balanceUsdc: number; thresholdUsdc: number; estRefillFeeUsdc: number; rail: string }> = {};
         for (const b of t.providerBalances) {
+          if (b.balanceUsdc == null) continue;
           map[b.chain] = {
             balanceUsdc: Number(b.balanceUsdc || 0),
             thresholdUsdc: Number(b.refillThresholdUsdc || 1),
@@ -520,14 +521,14 @@ export default function Catalog() {
                                 {liq ? ` · ~$${liq.estRefillFeeUsdc.toFixed(3)}` : ""}
                               </td>
                               <td>
-                                <CircleCheck />
+                                {(isSelected || r.isFreeUpstream || (liq && !isLow)) && <CircleCheck />}
                                 {isSelected
                                   ? "Selected"
                                   : r.isFreeUpstream
                                     ? "Free Upstream"
                                     : isLow
                                       ? "Low Balance"
-                                      : "Ready"}
+                                      : liq ? "Ready" : "Balance unknown"}
                               </td>
                             </tr>
                           );

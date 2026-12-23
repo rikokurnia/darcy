@@ -38,7 +38,7 @@ interface TreasuryResponse {
     provider: string;
     chain: string;
     testnetName: string;
-    balanceUsdc: number;
+    balanceUsdc: number | null;
     refillThresholdUsdc: number;
     rail: string;
     address: string | null;
@@ -143,18 +143,21 @@ export default function Treasury() {
       </div>
 
       <Panel tabs={["Overview", "Public Books"]} value={tab} change={setTab}>
-        {!books && (
+        {!books && data && (
           <div className="balances">
             {(data?.providerBalances || []).map((b) => (
               <div key={`${b.provider}-${b.chain}`}>
                 <Brand name={b.provider} /> · <Brand name={b.chain} />
-                <h2>{b.balanceUsdc.toFixed(2)} USDC</h2>
-                <progress
-                  aria-label={`${b.provider} on ${b.chain} balance`}
-                  value={Math.min(b.balanceUsdc, 5)}
-                  max={5}
-                />
-                {b.testnetName} · Refill below {b.refillThresholdUsdc} USDC ({b.rail})
+                <h2><Usdc value={b.balanceUsdc} compact /></h2>
+                <div className="balance-health">
+                  {b.balanceUsdc == null ? "Balance unavailable" : (
+                    <span className={b.balanceUsdc < b.refillThresholdUsdc ? "needs-refill" : ""}>
+                      {b.balanceUsdc < b.refillThresholdUsdc ? "Below threshold" : "Funded"}
+                    </span>
+                  )}
+                  <small>Refill below {formatUsdc(b.refillThresholdUsdc)} USDC</small>
+                </div>
+                <small>{b.testnetName} · {b.rail}</small>
               </div>
             ))}
           </div>
