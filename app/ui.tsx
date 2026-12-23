@@ -161,7 +161,7 @@ export function Brand({
     );
   }
 
-  const imgSrc = PROVIDER_LOGOS[name] || CHAIN_LOGOS[name];
+  const imgSrc = name === "Blend" ? "/marks/blend.svg" : PROVIDER_LOGOS[name] || CHAIN_LOGOS[name];
   if (imgSrc) {
     return (
       <span className="brand">
@@ -185,7 +185,6 @@ export function Brand({
               "Venice AI": "V",
               LibertAI: "Λ",
               Stellar: "⊘",
-              Blend: "≡",
             } as Record<string, string>
           )[name]
         }
