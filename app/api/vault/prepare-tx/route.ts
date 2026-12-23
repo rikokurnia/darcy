@@ -7,12 +7,13 @@ import {
   stroopsToUsdc,
   prepareVaultTransactionXdr,
 } from "../../../../lib/stellar";
-import { STELLAR_CONFIG, stellarTxUrl } from "../../../../lib/config";
+import { getStellarConfig, stellarTxUrl } from "../../../../lib/config";
 import { getDb, vaultEvents } from "../../../../db";
 
 export const dynamic = "force-dynamic";
 
 const PrepareSchema = z.object({
+  network: z.enum(["testnet", "mainnet"]).default("testnet"),
   walletAddress: z.string().regex(/^G[A-Z2-7]{55}$/),
   action: z.enum([
     "deposit",
@@ -41,15 +42,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { walletAddress, action, amountUsdc, signedXdr, eventType } = parsed.data;
+    const { network, walletAddress, action, amountUsdc, signedXdr, eventType } = parsed.data;
+    const cfg = getStellarConfig(network);
 
-    // Submit a Freighter-signed transaction XDR to Stellar Testnet RPC
     if (action === "submit") {
       if (!signedXdr) {
         return NextResponse.json({ error: "signedXdr is required" }, { status: 400 });
       }
-      const server = getRpcServer();
-      const tx = new Transaction(signedXdr, STELLAR_CONFIG.networkPassphrase);
+      const server = getRpcServer(network);
+      const tx = new Transaction(signedXdr, cfg.networkPassphrase);
       const sendRes = await server.sendTransaction(tx);
       if (sendRes.status === "ERROR") {
         return NextResponse.json(
@@ -58,7 +59,6 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      // Poll up to 15 seconds for ledger confirmation
       let finalStatus: string = sendRes.status;
       let payoutUsdc: number | null = null;
       for (let i = 0; i < 10; i++) {
@@ -80,11 +80,12 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      const explorerUrl = stellarTxUrl(sendRes.hash);
+      const explorerUrl = stellarTxUrl(sendRes.hash, network);
       if (process.env.DATABASE_URL) {
         const db = getDb();
         await db.insert(vaultEvents).values({
           id: "ve_" + crypto.randomBytes(8).toString("hex"),
+          network,
           walletAddress,
           poolKind: "User",
           eventType: eventType || "deposit",
@@ -107,6 +108,7 @@ export async function POST(req: NextRequest) {
       walletAddress,
       action,
       amountUsdc,
+      network,
     });
     return NextResponse.json(prepared);
   } catch (err: any) {

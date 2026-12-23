@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { getDb, receipts, vaultEvents } from "../../../../db";
-import { getDeployedContracts, STELLAR_CONFIG } from "../../../../lib/config";
+import {
+  getDeployedContracts,
+  getStellarConfig,
+  parseNetwork,
+} from "../../../../lib/config";
 import {
   getWalletCircleUsdcBalance,
   readOnChainVaultState,
@@ -11,19 +15,21 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   const wallet = req.nextUrl.searchParams.get("wallet") || "";
-  const contracts = getDeployedContracts();
+  const network = parseNetwork(req.nextUrl.searchParams.get("network"));
+  const cfg = getStellarConfig(network);
+  const contracts = getDeployedContracts(network);
 
   try {
     const [onChainVault, walletBal] = await Promise.all([
-      readOnChainVaultState(wallet || undefined),
+      readOnChainVaultState(wallet || undefined, network),
       wallet
-        ? getWalletCircleUsdcBalance(wallet)
+        ? getWalletCircleUsdcBalance(wallet, network)
         : Promise.resolve({ usdc: 0, hasTrustline: false, exists: false }),
     ]);
 
     let walletReceipts: any[] = [];
     let events: any[] = [];
-    let historyAvailable = Boolean(process.env.DATABASE_URL && (wallet || contracts.operatorAddress));
+    let historyAvailable = Boolean(process.env.DATABASE_URL);
     // A receipt index outage should not hide balances read directly from Stellar.
     try {
       if (historyAvailable && wallet) {
@@ -32,22 +38,22 @@ export async function GET(req: NextRequest) {
           db
             .select()
             .from(receipts)
-            .where(eq(receipts.walletAddress, wallet))
+            .where(and(eq(receipts.walletAddress, wallet), eq(receipts.network, network)))
             .orderBy(desc(receipts.createdAt))
             .limit(50),
           db
             .select()
             .from(vaultEvents)
-            .where(eq(vaultEvents.walletAddress, wallet))
+            .where(and(eq(vaultEvents.walletAddress, wallet), eq(vaultEvents.network, network)))
             .orderBy(desc(vaultEvents.createdAt))
             .limit(30),
         ]);
       } else if (historyAvailable) {
-        // Public vault overview without wallet connected: show protocol-level pool metrics only, no fake user balances
         const db = getDb();
         walletReceipts = await db
           .select()
           .from(receipts)
+          .where(eq(receipts.network, network))
           .orderBy(desc(receipts.createdAt))
           .limit(10);
       }
@@ -66,15 +72,15 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       connected: Boolean(wallet),
       walletAddress: wallet || null,
-      network: STELLAR_CONFIG.network,
+      network: cfg.network,
       asset: {
-        code: STELLAR_CONFIG.usdcCode,
-        issuer: STELLAR_CONFIG.usdcIssuer,
-        sac: STELLAR_CONFIG.usdcSac,
+        code: cfg.usdcCode,
+        issuer: cfg.usdcIssuer,
+        sac: cfg.usdcSac,
       },
       vaultContractId: contracts.vaultContractId || null,
       channelContractId: contracts.channelContractId || null,
-      blendPoolReference: STELLAR_CONFIG.blendTestnetPool,
+      blendPoolReference: cfg.blendPool,
       walletBalanceUsdc: walletBal.usdc,
       hasUsdcTrustline: walletBal.hasTrustline,
       accountExists: walletBal.exists,

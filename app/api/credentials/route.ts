@@ -4,10 +4,12 @@ import { z } from "zod";
 import { desc, eq, and } from "drizzle-orm";
 import { getDb, apiCredentials } from "../../../db";
 import { hashApiToken } from "../../../lib/stellar";
+import { parseNetwork } from "../../../lib/config";
 
 export const dynamic = "force-dynamic";
 
 const CreateCredSchema = z.object({
+  network: z.enum(["testnet", "mainnet"]).default("testnet"),
   walletAddress: z.string().regex(/^G[A-Z2-7]{55}$/, "Valid Stellar G-address required"),
   label: z.string().min(1).max(60).default("API Client"),
   clientType: z.enum(["Apps", "Agents"]).default("Apps"),
@@ -22,6 +24,7 @@ const CreateCredSchema = z.object({
 
 export async function GET(req: NextRequest) {
   const wallet = req.nextUrl.searchParams.get("wallet");
+  const network = parseNetwork(req.nextUrl.searchParams.get("network"));
   if (!wallet) {
     return NextResponse.json({ credentials: [] });
   }
@@ -30,6 +33,7 @@ export async function GET(req: NextRequest) {
     const rows = await db
       .select({
         id: apiCredentials.id,
+        network: apiCredentials.network,
         tokenPrefix: apiCredentials.tokenPrefix,
         walletAddress: apiCredentials.walletAddress,
         label: apiCredentials.label,
@@ -45,7 +49,12 @@ export async function GET(req: NextRequest) {
         createdAt: apiCredentials.createdAt,
       })
       .from(apiCredentials)
-      .where(eq(apiCredentials.walletAddress, wallet))
+      .where(
+        and(
+          eq(apiCredentials.walletAddress, wallet),
+          eq(apiCredentials.network, network),
+        ),
+      )
       .orderBy(desc(apiCredentials.createdAt))
       .limit(25);
 
@@ -79,6 +88,7 @@ export async function POST(req: NextRequest) {
     const db = getDb();
     await db.insert(apiCredentials).values({
       id,
+      network: data.network,
       tokenHash,
       tokenPrefix,
       walletAddress: data.walletAddress,

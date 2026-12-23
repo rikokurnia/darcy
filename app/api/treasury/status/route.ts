@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, desc, eq, gte, sum } from "drizzle-orm";
 import { getDb, treasuryRoutes } from "../../../../db";
-import { CROSS_CHAIN_DESTINATIONS, getDeployedContracts, STELLAR_CONFIG } from "../../../../lib/config";
+import {
+  getCrossChainDestinations,
+  getDeployedContracts,
+  getStellarConfig,
+  parseNetwork,
+} from "../../../../lib/config";
 import {
   getWalletCircleUsdcBalance,
   readOnChainPolicyState,
@@ -13,18 +18,22 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   const days = Math.min(Math.max(Number(req.nextUrl.searchParams.get("days") || 30), 1), 365);
-  const contracts = getDeployedContracts();
+  const network = parseNetwork(req.nextUrl.searchParams.get("network"));
+  const cfg = getStellarConfig(network);
+  const dests = getCrossChainDestinations(network);
+  const contracts = getDeployedContracts(network);
 
   try {
     const [onChainVault, onChainPolicy, operatorStellarBal, chainBalances] = await Promise.all([
-      readOnChainVaultState(),
-      readOnChainPolicyState(),
+      readOnChainVaultState(undefined, network),
+      readOnChainPolicyState(network),
       contracts.operatorAddress
-        ? getWalletCircleUsdcBalance(contracts.operatorAddress)
+        ? getWalletCircleUsdcBalance(contracts.operatorAddress, network)
         : Promise.resolve({ usdc: 0, hasTrustline: false, exists: false }),
       readAllProviderChainBalances(
         contracts.evmRelayerAddress,
-        process.env.NEXT_PUBLIC_SOLANA_RELAYER_ADDRESS,
+        contracts.solanaRelayerAddress,
+        network,
       ),
     ]);
 
@@ -33,14 +42,28 @@ export async function GET(req: NextRequest) {
     let routeFeesCoveredUsdc = 0;
     if (process.env.DATABASE_URL) {
       const db = getDb();
-      const inPeriod = gte(treasuryRoutes.createdAt, since);
+      const inPeriod = and(
+        eq(treasuryRoutes.network, network),
+        gte(treasuryRoutes.createdAt, since),
+      );
       // Only the visible ledger is paged. The fee card covers the entire range.
       const [recent, [fees]] = await Promise.all([
-        db.select().from(treasuryRoutes).where(inPeriod)
-          .orderBy(desc(treasuryRoutes.createdAt)).limit(100),
-        db.select({ total: sum(treasuryRoutes.estFeeUsdc) }).from(treasuryRoutes)
-          .where(and(inPeriod, eq(treasuryRoutes.policyStatus, "Approved"),
-            eq(treasuryRoutes.settlementStatus, "confirmed"))),
+        db
+          .select()
+          .from(treasuryRoutes)
+          .where(inPeriod)
+          .orderBy(desc(treasuryRoutes.createdAt))
+          .limit(100),
+        db
+          .select({ total: sum(treasuryRoutes.estFeeUsdc) })
+          .from(treasuryRoutes)
+          .where(
+            and(
+              inPeriod,
+              eq(treasuryRoutes.policyStatus, "Approved"),
+              eq(treasuryRoutes.settlementStatus, "confirmed"),
+            ),
+          ),
       ]);
       routes = recent;
       routeFeesCoveredUsdc = Number(fees?.total ?? 0);
@@ -53,14 +76,14 @@ export async function GET(req: NextRequest) {
       operatorStellarBal.usdc;
     const operatorYieldEarnedUsdc = opPool?.totalYieldAccrued ?? 0;
     const operatorYieldAvailableUsdc = opPool?.totalYieldAvailable ?? 0;
-    // 4 supported chains mapped to live provider pre-funded balances
+
     const providerBalances = [
       {
         provider: "BlockRun",
         chain: "Base" as const,
-        testnetName: CROSS_CHAIN_DESTINATIONS.Base.testnetName,
+        testnetName: dests.Base.testnetName,
         balanceUsdc: chainBalances.Base,
-        refillThresholdUsdc: 1,
+        refillThresholdUsdc: network === "mainnet" ? 0.25 : 1,
         estRefillFeeUsdc: 0.005,
         rail: "CCTP",
         address: contracts.evmRelayerAddress || null,
@@ -68,9 +91,9 @@ export async function GET(req: NextRequest) {
       {
         provider: "Venice AI",
         chain: "Solana" as const,
-        testnetName: CROSS_CHAIN_DESTINATIONS.Solana.testnetName,
+        testnetName: dests.Solana.testnetName,
         balanceUsdc: chainBalances.Solana,
-        refillThresholdUsdc: 1,
+        refillThresholdUsdc: network === "mainnet" ? 0.25 : 1,
         estRefillFeeUsdc: 0.004,
         rail: "CCTP",
         address: contracts.solanaRelayerAddress || null,
@@ -78,9 +101,9 @@ export async function GET(req: NextRequest) {
       {
         provider: "LibertAI",
         chain: "Arbitrum" as const,
-        testnetName: CROSS_CHAIN_DESTINATIONS.Arbitrum.testnetName,
+        testnetName: dests.Arbitrum.testnetName,
         balanceUsdc: chainBalances.Arbitrum,
-        refillThresholdUsdc: 1,
+        refillThresholdUsdc: network === "mainnet" ? 0.25 : 1,
         estRefillFeeUsdc: 0.004,
         rail: "CCTP",
         address: contracts.evmRelayerAddress || null,
@@ -88,9 +111,9 @@ export async function GET(req: NextRequest) {
       {
         provider: "LibertAI",
         chain: "Polygon" as const,
-        testnetName: CROSS_CHAIN_DESTINATIONS.Polygon.testnetName,
+        testnetName: dests.Polygon.testnetName,
         balanceUsdc: chainBalances.Polygon,
-        refillThresholdUsdc: 1,
+        refillThresholdUsdc: network === "mainnet" ? 0.25 : 1,
         estRefillFeeUsdc: 0.003,
         rail: "CCTP",
         address: contracts.evmRelayerAddress || null,
@@ -98,7 +121,7 @@ export async function GET(req: NextRequest) {
     ];
 
     return NextResponse.json({
-      network: STELLAR_CONFIG.network,
+      network: cfg.network,
       periodDays: days,
       operatorCashAvailable: Boolean(opPool && onChainPolicy && operatorStellarBal.exists),
       operatorYieldAvailable: Boolean(opPool),
@@ -118,8 +141,8 @@ export async function GET(req: NextRequest) {
         vaultContractId: contracts.vaultContractId || null,
         policyContractId: contracts.policyContractId || null,
         channelContractId: contracts.channelContractId || null,
-        cctpTokenMessengerMinter: STELLAR_CONFIG.cctpTokenMessengerMinter,
-        axelarGateway: STELLAR_CONFIG.axelarGateway,
+        cctpTokenMessengerMinter: cfg.cctpTokenMessengerMinter,
+        axelarGateway: cfg.axelarGateway || null,
       },
       fetchedAt: new Date().toISOString(),
     });

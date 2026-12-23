@@ -7,6 +7,7 @@ import { usdcToStroops } from "../../../../lib/stellar";
 export const dynamic = "force-dynamic";
 
 const OpenSessionSchema = z.object({
+  network: z.enum(["testnet", "mainnet"]).default("testnet"),
   walletAddress: z.string().regex(/^G[A-Z2-7]{55}$/),
   channelId: z.string().regex(/^[0-9a-fA-F]{64}$/).optional(),
   pubkeyHex: z.string().regex(/^[0-9a-fA-F]{64}$/),
@@ -42,6 +43,7 @@ export async function POST(req: NextRequest) {
     const db = getDb();
     await db.insert(sessions).values({
       id,
+      network: d.network,
       channelId,
       walletAddress: d.walletAddress,
       credentialId: d.credentialId || null,

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { getDb, receipts, sessions } from "../../../../db";
 import { stroopsToUsdc } from "../../../../lib/stellar";
-import { stellarTxUrl } from "../../../../lib/config";
+import { parseNetwork, stellarTxUrl } from "../../../../lib/config";
 import { resolveModelBrand } from "../../../../lib/model-logos";
 
 export const dynamic = "force-dynamic";
@@ -85,11 +85,13 @@ export async function POST(req: NextRequest) {
 
     const brand = resolveModelBrand(session.modelId);
     const receiptId = "rcpt_" + crypto.randomBytes(8).toString("hex");
-    const explorerUrl = d.settleTxHash ? stellarTxUrl(d.settleTxHash) : null;
+    const sessionNetwork = parseNetwork(session.network);
+    const explorerUrl = d.settleTxHash ? stellarTxUrl(d.settleTxHash, sessionNetwork) : null;
     const rhizoCost = spentUsdc * 1.2; // Rhizo charges 20% markup
 
     await db.insert(receipts).values({
       id: receiptId,
+      network: sessionNetwork,
       sessionId: session.id,
       walletAddress: session.walletAddress,
       clientLabel: session.clientLabel,
