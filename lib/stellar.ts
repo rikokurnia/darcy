@@ -199,7 +199,7 @@ export async function readOnChainVaultState(walletAddress?: string) {
           shares: stroopsToUsdc(userPos.shares ?? 0n),
           yieldUsed: stroopsToUsdc(userPos.yield_used ?? 0n),
           claimableRefund: stroopsToUsdc(userPos.claimable_refund ?? 0n),
-          availableYield: stroopsToUsdc(userYield ?? 0n),
+          availableYield: userYield === null ? null : stroopsToUsdc(userYield),
         }
       : null,
   };

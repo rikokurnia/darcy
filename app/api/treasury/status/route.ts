@@ -102,6 +102,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       network: STELLAR_CONFIG.network,
       periodDays: days,
+      operatorCashAvailable: Boolean(opPool && onChainPolicy && operatorStellarBal.exists),
+      operatorYieldAvailable: Boolean(opPool),
+      routeFeesAvailable: Boolean(process.env.DATABASE_URL),
       operatorCashUsdc,
       operatorWalletUsdc: operatorStellarBal.usdc,
       operatorFloatPrincipalUsdc: opPool?.totalPrincipal ?? 0,
