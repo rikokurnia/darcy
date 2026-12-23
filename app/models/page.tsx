@@ -307,7 +307,7 @@ export default function Catalog() {
             <input
               type="search"
               aria-label="Search models"
-              placeholder="Search by model, family or ID"
+              placeholder="Search models"
               value={query}
               onChange={(e) => {
                 search(e.target.value);
@@ -336,7 +336,7 @@ export default function Catalog() {
         </div>
       </div>
       <Panel tabs={["Routes", "API Setup"]} value={tab} change={setTab}>
-        <div className="split">
+        <div className="split catalog-panel">
           <aside>
             <div className="row" style={{ marginBottom: "0.7rem" }}>
               <h2 style={{ margin: 0 }}>
@@ -433,7 +433,7 @@ export default function Catalog() {
                         ? `Stale quote (cached ${quoteTimeLabel})`
                         : `Live quotes (${quoteTimeLabel}) · 0% Darcy markup · USDC / 1M tokens`}
                     </span>
-                    <div style={{ display: "flex", gap: "0.55rem", alignItems: "center", flexWrap: "wrap" }}>
+                    <div className="rate-controls">
                       <Select
                         label="Estimate scale"
                         value={tokenScale === "1M" ? "1M in / 1M out" : "1K in / 1K out"}
@@ -450,9 +450,7 @@ export default function Catalog() {
                     </div>
                   </div>
                   <p className="rate-assumption" id="rate-assumption">
-                    {tokenScale === "1M"
-                      ? "Showing total inference cost for 1,000,000 input + 1,000,000 output tokens, plus live 4C chain relayer liquidity."
-                      : "Showing total inference cost for 1,000 input + 1,000 output tokens, plus live 4C chain relayer liquidity."}
+                    Rates per 1M tokens. Estimates cover {tokenScale} input and {tokenScale} output tokens. Refill fees are separate.
                   </p>
                   <div className="scroll">
                     <table className="rates" aria-describedby="rate-assumption">
@@ -464,7 +462,7 @@ export default function Catalog() {
                             "Input",
                             "Output",
                             tokenScale === "1M" ? "Est (1M+1M)" : "Est (1K+1K)",
-                            "4C Rail / Refill",
+                            "Rail / refill",
                             "Liquidity",
                           ].map((s) => (
                             <th key={s}>{s}</th>
@@ -511,16 +509,14 @@ export default function Catalog() {
                                   ? "0.00"
                                   : formatUsdc(r.outputPerMillion)}
                               </td>
-                              <td>
-                                {r.isFreeUpstream
-                                  ? "0.00"
-                                  : formatUsdc(estScaled)}
+                              <td className="estimate">
+                                {formatUsdc(r.isFreeUpstream ? 0 : estScaled)}
                               </td>
                               <td>
                                 {r.rail}
                                 {liq ? ` · ~$${liq.estRefillFeeUsdc.toFixed(3)}` : ""}
                               </td>
-                              <td>
+                              <td className="route-status">
                                 {(isSelected || r.isFreeUpstream || (liq && !isLow)) && <CircleCheck />}
                                 {isSelected
                                   ? "Selected"
