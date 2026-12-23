@@ -27,6 +27,7 @@ interface VaultSummary {
     totalYieldAccrued: number;
     totalYieldAvailable: number;
   } | null;
+  historyAvailable: boolean;
   receipts: Array<{
     id: string;
     sessionId: string;
@@ -170,7 +171,8 @@ export default function Vault() {
   const principal = summary?.positionAvailable ? summary.principalUsdc : null;
   const accruedYield = summary?.yieldAvailable ? summary.accruedYieldUsdc : null;
   const available = summary?.positionAvailable && summary.yieldAvailable ? summary.availableUsdc : null;
-  const yieldUsed = wallet && !summary?.positionAvailable ? null : summary?.yieldUsedUsdc;
+  const usageAvailable = wallet ? summary?.positionAvailable : summary?.historyAvailable;
+  const yieldUsed = usageAvailable ? summary?.yieldUsedUsdc : null;
   const claimableRefund = summary?.claimableRefundUsdc ?? 0;
   const receipts = summary?.receipts ?? [];
   const hasMatchingReceipts = receipts.some((receipt) =>
@@ -212,7 +214,7 @@ export default function Vault() {
             <span>{wallet ? "Applied to inference" : "In recent public receipts"}</span>
             <YieldChart
               receipts={receipts}
-              status={loading ? "loading" : summary ? "ready" : "unavailable"}
+              status={loading ? "loading" : summary?.historyAvailable ? "ready" : "unavailable"}
             />
             <div className="yield-info">
               <strong>How yield works</strong>
@@ -267,7 +269,7 @@ export default function Vault() {
                     <p style={{ padding: "1rem 0" }}>
                       {loading
                         ? "Loading receipts…"
-                        : !summary ? "Receipts unavailable. Refresh to retry."
+                        : !summary?.historyAvailable ? "Receipts unavailable. Refresh to retry."
                         : filter !== "All clients" ? "No recent receipts for this client type."
                         : wallet ? "No sessions yet. Create an API credential in Models to get started."
                         : "No public receipts yet."}

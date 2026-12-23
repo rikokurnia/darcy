@@ -23,30 +23,36 @@ export async function GET(req: NextRequest) {
 
     let walletReceipts: any[] = [];
     let events: any[] = [];
-    if (process.env.DATABASE_URL && wallet) {
-      const db = getDb();
-      [walletReceipts, events] = await Promise.all([
-        db
+    let historyAvailable = Boolean(process.env.DATABASE_URL && (wallet || contracts.operatorAddress));
+    // A receipt index outage should not hide balances read directly from Stellar.
+    try {
+      if (historyAvailable && wallet) {
+        const db = getDb();
+        [walletReceipts, events] = await Promise.all([
+          db
+            .select()
+            .from(receipts)
+            .where(eq(receipts.walletAddress, wallet))
+            .orderBy(desc(receipts.createdAt))
+            .limit(50),
+          db
+            .select()
+            .from(vaultEvents)
+            .where(eq(vaultEvents.walletAddress, wallet))
+            .orderBy(desc(vaultEvents.createdAt))
+            .limit(30),
+        ]);
+      } else if (historyAvailable) {
+        // Public vault overview without wallet connected: show protocol-level pool metrics only, no fake user balances
+        const db = getDb();
+        walletReceipts = await db
           .select()
           .from(receipts)
-          .where(eq(receipts.walletAddress, wallet))
           .orderBy(desc(receipts.createdAt))
-          .limit(50),
-        db
-          .select()
-          .from(vaultEvents)
-          .where(eq(vaultEvents.walletAddress, wallet))
-          .orderBy(desc(vaultEvents.createdAt))
-          .limit(30),
-      ]);
-    } else if (process.env.DATABASE_URL && !wallet && contracts.operatorAddress) {
-      // Public vault overview without wallet connected: show protocol-level pool metrics only, no fake user balances
-      const db = getDb();
-      walletReceipts = await db
-        .select()
-        .from(receipts)
-        .orderBy(desc(receipts.createdAt))
-        .limit(10);
+          .limit(10);
+      }
+    } catch {
+      historyAvailable = false;
     }
 
     const pos = onChainVault?.userPosition;
@@ -82,6 +88,7 @@ export async function GET(req: NextRequest) {
       yieldUsedUsdc: yieldUsed,
       apyPercent: onChainVault?.apyPercent ?? 0,
       protocolUserPool: onChainVault?.userPool ?? null,
+      historyAvailable,
       receipts: walletReceipts,
       events,
       fetchedAt: new Date().toISOString(),
