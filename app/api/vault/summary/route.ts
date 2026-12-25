@@ -96,6 +96,7 @@ export async function GET(req: NextRequest) {
       yieldUsedUsdc: yieldUsed,
       apyPercent: onChainVault?.apyPercent ?? 0,
       protocolUserPool: onChainVault?.userPool ?? null,
+      blendReserve: onChainVault && "blendReserve" in onChainVault ? onChainVault.blendReserve : null,
       historyAvailable,
       receipts: walletReceipts,
       events,

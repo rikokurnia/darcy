@@ -26,6 +26,7 @@ interface VaultSummary {
   yieldUsedUsdc: number;
   positionAvailable: boolean;
   yieldAvailable: boolean;
+  blendReserve: { suppliedUsdc: number; borrowedUsdc: number; utilizationPercent: number } | null;
   protocolUserPool: {
     totalPrincipal: number;
     totalYieldAccrued: number;
@@ -217,6 +218,7 @@ export default function Vault() {
   }, [wallet, tab]);
 
   const pool = summary?.protocolUserPool;
+  const blend = summary?.blendReserve;
   const principal = summary?.positionAvailable ? summary.principalUsdc : null;
   const accruedYield = summary?.yieldAvailable ? summary.accruedYieldUsdc : null;
   const available = summary?.withdrawableUsdc != null ? summary.availableUsdc : null;
@@ -236,8 +238,12 @@ export default function Vault() {
           items={wallet ? [
             { label: "Vault total", value: <Usdc value={available} compact />, detail: "Excludes wallet funds" },
             { label: "Principal", value: <Usdc value={principal} compact />, detail: "Remaining deposits" },
-            { label: "Unused yield", value: <Usdc value={accruedYield} compact />, detail: "Used before principal" },
+            { label: "Unused yield", value: <Usdc value={accruedYield} compact />, detail: isMainnet ? "Estimate from Darcy deposits" : "Used before principal" },
             { label: "Wallet balance", value: <Usdc value={usdcBalance} compact />, detail: "Outside the vault" },
+          ] : isMainnet ? [
+            { label: "USDC supplied", value: <Usdc value={blend?.suppliedUsdc} compact />, detail: "All Fixed Pool suppliers" },
+            { label: "USDC borrowed", value: <Usdc value={blend?.borrowedUsdc} compact />, detail: "Outstanding debt" },
+            { label: "Utilization", value: blend ? blend.utilizationPercent.toFixed(2) + "%" : "—", detail: "Borrowed share of supply" },
           ] : [
             { label: "Pool principal", value: <Usdc value={pool?.totalPrincipal} compact />, detail: "Across all accounts" },
             { label: "Yield funded", value: <Usdc value={pool?.totalYieldAccrued} compact />, detail: "All time" },
@@ -257,7 +263,7 @@ export default function Vault() {
             <RefreshCw aria-hidden />
           </button>
           <span role="status">{networkLabel} · {loading ? "Updating balances…"
-            : (wallet ? available == null : !pool) ? "Vault data unavailable. Refresh to retry."
+            : (wallet ? available == null : isMainnet ? !blend : !pool) ? "Vault data unavailable. Refresh to retry."
             : isMainnet
               ? wallet
                 ? "Live Blend V2 Mainnet Fixed Pool position (canonical Circle USDC)."
@@ -299,7 +305,7 @@ export default function Vault() {
                     >
                       Blend V2 Fixed Pool <ExternalLink />
                     </a>{" "}
-                    on Stellar Mainnet, earning continuous live USDC yield with instant withdrawal.
+                    on Stellar Mainnet. The supply rate varies and withdrawals depend on pool liquidity.
                   </>
                 ) : (
                   "Darcy spends yield before principal on inference. Deposits stay in the vault because Blend’s testnet pool uses a different USDC asset."

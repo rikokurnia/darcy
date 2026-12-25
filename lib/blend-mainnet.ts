@@ -40,6 +40,17 @@ export function bTokensToUsdc(bTokens: bigint, bRate: bigint): number {
   return stroopsToUsdc(underlyingStroops);
 }
 
+export function blendReserveMetrics(data: { b_supply: bigint; b_rate: bigint; d_supply: bigint; d_rate: bigint }) {
+  const supplied = (data.b_supply * data.b_rate) / B_RATE_SCALE;
+  // Blend rounds debt up in underlying units.
+  const borrowed = (data.d_supply * data.d_rate + B_RATE_SCALE - 1n) / B_RATE_SCALE;
+  return {
+    suppliedUsdc: stroopsToUsdc(supplied),
+    borrowedUsdc: stroopsToUsdc(borrowed),
+    utilizationPercent: supplied > 0n ? 100 * Number(borrowed) / Number(supplied) : 0,
+  };
+}
+
 let cachedApy: { apy: number; expiresAt: number } | null = null;
 
 async function fetchBlendFixedPoolApy(): Promise<number> {
@@ -149,7 +160,7 @@ export async function readBlendMainnetVaultState(walletAddress?: string) {
 
   const [reserve, userPositions, operatorPositions, liveApyPercent, netUserDeposits] =
     await Promise.all([
-      simulateBlendRead<any>("get_reserve", [new Address(cfg.usdcSac).toScVal()]),
+      simulateBlendRead<{ config: { index: number }; data: Parameters<typeof blendReserveMetrics>[0] }>("get_reserve", [new Address(cfg.usdcSac).toScVal()]),
       walletAddress
         ? simulateBlendRead<any>("get_positions", [new Address(walletAddress).toScVal()])
         : Promise.resolve(null),
@@ -165,11 +176,8 @@ export async function readBlendMainnetVaultState(walletAddress?: string) {
   }
 
   const usdcIndex = Number(reserve.config.index ?? 1);
-  const bRate = BigInt(reserve.data.b_rate ?? B_RATE_SCALE);
-  const totalBSupply = BigInt(reserve.data.b_supply ?? 0n);
-  const totalPoolUsdc = bTokensToUsdc(totalBSupply, bRate);
-  const totalPoolPrincipal = stroopsToUsdc(totalBSupply);
-  const totalPoolYieldAccrued = Math.max(0, totalPoolUsdc - totalPoolPrincipal);
+  const bRate = reserve.data.b_rate;
+  const blendReserve = blendReserveMetrics(reserve.data);
 
   const opSupplyBTokens =
     readMapValue(operatorPositions?.supply, usdcIndex) +
@@ -217,12 +225,8 @@ export async function readBlendMainnetVaultState(walletAddress?: string) {
     bRate: Number(bRate) / Number(B_RATE_SCALE),
     apyBps: Math.round(liveApyPercent * 100),
     apyPercent: liveApyPercent,
-    userPool: {
-      totalPrincipal: totalPoolUsdc,
-      totalShares: totalPoolPrincipal,
-      totalYieldAccrued: totalPoolYieldAccrued,
-      totalYieldAvailable: totalPoolYieldAccrued,
-    },
+    blendReserve,
+    userPool: null,
     operatorPool: {
       totalPrincipal: opValueUsdc,
       totalShares: stroopsToUsdc(opSupplyBTokens),

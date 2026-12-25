@@ -5,6 +5,7 @@ import {
   BLEND_REQUEST_SUPPLY,
   BLEND_REQUEST_WITHDRAW,
   bTokensToUsdc,
+  blendReserveMetrics,
   buildBlendRequestScVal,
 } from "./blend-mainnet";
 import { evaluatePolicyRules } from "./policy-engine";
@@ -15,6 +16,16 @@ import {
 } from "./stellar-mpp";
 
 describe("Blend V2 Mainnet Vault helpers", () => {
+  it("reports reserve supply and liabilities in USDC at their respective rates", () => {
+    const reserve = blendReserveMetrics({
+      b_supply: 72729774714373n, b_rate: 1163397187762n,
+      d_supply: 161809695139n, d_rate: 1263537768710n,
+    });
+    expect(reserve.suppliedUsdc).toBeCloseTo(8461361.54, 2);
+    expect(reserve.borrowedUsdc).toBeCloseTo(20445.263, 1);
+    expect(reserve.utilizationPercent).toBeCloseTo(0.2416, 3);
+  });
+
   it("converts Blend V2 bTokens to exact underlying USDC using 1e12 b_rate", () => {
     // 429,775 bTokens at b_rate = 1.163397146074 (1e12 scale) ≈ 0.050000 USDC
     const usdc = bTokensToUsdc(429_775n, 1_163_397_146_074n);
